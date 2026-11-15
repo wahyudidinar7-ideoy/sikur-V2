@@ -31,6 +31,7 @@ export interface SchoolProfile {
   kelompokAktif: ClassType;
   tanggalPenetapanProta?: string;
   tanggalPenetapanPromes?: string;
+  tanggalPenetapanSiswaGuru?: string;
 }
 
 export interface KospData {

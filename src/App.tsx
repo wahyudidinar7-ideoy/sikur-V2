@@ -149,6 +149,13 @@ export default function App() {
     showToast(`Tanggal Penetapan ${type.toUpperCase()} Berhasil Disimpan 🎉`);
   };
 
+  const handleSaveTanggalPenetapanSiswaGuru = (tanggal: string) => {
+    const updated = { ...schoolProfile, tanggalPenetapanSiswaGuru: tanggal };
+    setSchoolProfile(updated);
+    StorageService.saveSchoolProfile(updated);
+    showToast('Tanggal Penetapan Data Terpadu Siswa & Tenaga Pendidik Berhasil Disimpan 🎉');
+  };
+
   const handleSaveRppm = (list: RppmItem[]) => {
     setRppmList(list);
     StorageService.saveRppmList(list);
@@ -472,6 +479,7 @@ export default function App() {
                 schoolProfile={schoolProfile}
                 onSaveStudents={handleSaveStudents}
                 onSaveTeachers={handleSaveTeachers}
+                onSaveTanggalPenetapan={handleSaveTanggalPenetapanSiswaGuru}
                 onNavigateToAssessment={handleNavigateToAssessment}
                 onNavigateToRaport={handleNavigateToRaport}
               />

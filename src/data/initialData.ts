@@ -31,7 +31,8 @@ export const initialSchoolProfile: SchoolProfile = {
   semesterAktif: 'Ganjil',
   kelompokAktif: 'A',
   tanggalPenetapanProta: '14 Juli 2026',
-  tanggalPenetapanPromes: '14 Juli 2026'
+  tanggalPenetapanPromes: '14 Juli 2026',
+  tanggalPenetapanSiswaGuru: '14 Juli 2026'
 };
 
 export const initialKospData: KospData = {

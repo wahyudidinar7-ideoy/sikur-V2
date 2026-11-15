@@ -22,6 +22,7 @@ import {
 import { Student, Teacher, ClassType, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getPrincipalInfo, getClassTeacherName } from '../utils/teacherSync';
+import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface StudentsTeachersViewProps {
@@ -31,6 +32,7 @@ interface StudentsTeachersViewProps {
   schoolProfile: SchoolProfile;
   onSaveStudents: (list: Student[]) => void;
   onSaveTeachers: (list: Teacher[]) => void;
+  onSaveTanggalPenetapan: (tanggal: string) => void;
   onNavigateToAssessment: (studentId: string) => void;
   onNavigateToRaport: (studentId: string) => void;
 }
@@ -42,6 +44,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
   schoolProfile,
   onSaveStudents,
   onSaveTeachers,
+  onSaveTanggalPenetapan,
   onNavigateToAssessment,
   onNavigateToRaport
 }) => {
@@ -69,6 +72,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
   const [showTeacherPrintModal, setShowTeacherPrintModal] = useState(false);
   const [showIdCardModal, setShowIdCardModal] = useState(false);
   const [selectedIdCardTeacherId, setSelectedIdCardTeacherId] = useState<string>('all');
+  const [showTanggalModal, setShowTanggalModal] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isDownloadingWord, setIsDownloadingWord] = useState(false);
   const studentPrintRef = useRef<HTMLDivElement>(null);
@@ -77,6 +81,13 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
 
   const principal = getPrincipalInfo(teachers, schoolProfile);
   const anyPrintModalOpen = showStudentPrintModal || showTeacherPrintModal || showIdCardModal;
+  const currentTanggalPenetapan = schoolProfile.tanggalPenetapanSiswaGuru || '14 Juli 2026';
+
+  const handleSaveTanggalPenetapan = (value: string) => {
+    onSaveTanggalPenetapan(value.trim() || '14 Juli 2026');
+    setShowTanggalModal(false);
+    fireJoyfulConfetti();
+  };
 
   const handleOpenStudentPrint = () => {
     setPrintStudentFilter(filterClass);
@@ -450,6 +461,13 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setShowTanggalModal(true)}
+            className="px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
+          >
+            <Calendar className="w-3.5 h-3.5 text-slate-600" />
+            <span>Edit Tanggal Penetapan</span>
+          </button>
           {activeTab === 'siswa' && (
             <>
               <button
@@ -1263,7 +1281,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                 </div>
                 <div>
                   <p className="text-slate-600 mb-14">
-                    {schoolProfile.kota}, {schoolProfile.tahunAjaran}<br />
+                    {schoolProfile.kota}, {currentTanggalPenetapan}<br />
                     {printStudentFilter === 'A' || printStudentFilter === 'B'
                       ? `Guru Kelas ${printStudentFilter}`
                       : `Guru Kelas ${activeClass}`}
@@ -1384,7 +1402,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                 <div></div>
                 <div>
                   <p className="text-slate-600 mb-14">
-                    {schoolProfile.kota}, {schoolProfile.tahunAjaran}<br />
+                    {schoolProfile.kota}, {currentTanggalPenetapan}<br />
                     Kepala {schoolProfile.namaSekolah}
                   </p>
                   <p className="font-bold underline text-slate-900">{principal.nama}</p>
@@ -1601,6 +1619,15 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
           </div>
         </div>
       )}
+
+      <TanggalPenetapanModal
+        isOpen={showTanggalModal}
+        title="Edit Tanggal Penetapan Data Terpadu Siswa & Tenaga Pendidik"
+        initialValue={currentTanggalPenetapan}
+        helperText={`Akan ditampilkan pada pengesahan cetak Data Siswa dan Data Guru sebagai: ${schoolProfile.kota}, [Tanggal]`}
+        onClose={() => setShowTanggalModal(false)}
+        onSave={handleSaveTanggalPenetapan}
+      />
     </>
   );
 };
