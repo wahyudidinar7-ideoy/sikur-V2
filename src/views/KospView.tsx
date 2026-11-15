@@ -502,7 +502,7 @@ export const KospView: React.FC<KospViewProps> = ({
               {/* Kop Surat Resmi */}
               <div className="text-center border-b-2 border-slate-900 pb-4">
                 <h3 className="text-xs uppercase tracking-widest font-sans font-bold text-slate-600">
-                  Pemerintah Kota Depok • Dinas Pendidikan
+                  Pemerintah {schoolProfile.kota} • Dinas Pendidikan
                 </h3>
                 <h1 className="text-xl font-bold font-serif uppercase tracking-wider mt-1">
                   {schoolProfile.namaSekolah}
