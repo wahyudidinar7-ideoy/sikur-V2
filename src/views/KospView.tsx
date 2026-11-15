@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Sparkles, 
   Printer, 
@@ -9,10 +9,15 @@ import {
   Edit3, 
   Award,
   Layers,
-  Calendar
+  Calendar,
+  Download,
+  Loader2,
+  FileText
 } from 'lucide-react';
 import { KospData, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
+import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface KospViewProps {
   kospData: KospData;
@@ -29,6 +34,46 @@ export const KospView: React.FC<KospViewProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState<'karakteristik' | 'visi-misi' | 'p5' | 'kalender'>('karakteristik');
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [showPengawasModal, setShowPengawasModal] = useState(false);
+  const [showTanggalModal, setShowTanggalModal] = useState(false);
+  const [pengawasNama, setPengawasNama] = useState(kospData.namaPengawas || 'Dra. Hj. Nurjanah, M.Pd');
+  const [pengawasNip, setPengawasNip] = useState(kospData.nipPengawas || '19710314 199803 2 004');
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
+
+  const currentNamaPengawas = formData.namaPengawas || 'Dra. Hj. Nurjanah, M.Pd';
+  const currentNipPengawas = formData.nipPengawas || '19710314 199803 2 004';
+  const currentTanggalPenetapan = formData.tanggalPenetapan || '14 Juli 2026';
+
+  const handleOpenEditPengawas = () => {
+    setPengawasNama(currentNamaPengawas);
+    setPengawasNip(currentNipPengawas);
+    setShowPengawasModal(true);
+  };
+
+  const handleSavePengawas = () => {
+    const updated: KospData = {
+      ...formData,
+      namaPengawas: pengawasNama.trim() || 'Dra. Hj. Nurjanah, M.Pd',
+      nipPengawas: pengawasNip.trim() || '-',
+    };
+    setFormData(updated);
+    onSaveKosp(updated);
+    setShowPengawasModal(false);
+    fireJoyfulConfetti();
+  };
+
+  const handleSaveTanggalPenetapan = (value: string) => {
+    const updated: KospData = {
+      ...formData,
+      tanggalPenetapan: value.trim() || '14 Juli 2026',
+    };
+    setFormData(updated);
+    onSaveKosp(updated);
+    setShowTanggalModal(false);
+    fireJoyfulConfetti();
+  };
 
   const handleSave = () => {
     onSaveKosp(formData);
@@ -36,15 +81,36 @@ export const KospView: React.FC<KospViewProps> = ({
     fireJoyfulConfetti();
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(printContentRef.current, {
+        title: `KOSP_${schoolProfile.namaSekolah}_${schoolProfile.tahunAjaran}`,
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadWord = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(printContentRef.current, {
+        title: `KOSP_${schoolProfile.namaSekolah}_${schoolProfile.tahunAjaran}`,
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className={showPrintModal ? 'space-y-6 no-print' : 'space-y-6'}>
       
       {/* Header bar with Print & Edit Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-400 to-blue-500 text-white flex items-center justify-center text-2xl shadow-sm shadow-sky-200">
             📘
@@ -59,7 +125,7 @@ export const KospView: React.FC<KospViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {isEditing ? (
             <>
               <button
@@ -79,6 +145,20 @@ export const KospView: React.FC<KospViewProps> = ({
           ) : (
             <>
               <button
+                onClick={() => setShowTanggalModal(true)}
+                className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
+              >
+                <Calendar className="w-4 h-4 text-slate-600" />
+                <span>Edit Tanggal Penetapan</span>
+              </button>
+              <button
+                onClick={handleOpenEditPengawas}
+                className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
+              >
+                <Edit3 className="w-4 h-4 text-slate-600" />
+                <span>Edit Pengawas PAUD</span>
+              </button>
+              <button
                 onClick={() => setIsEditing(true)}
                 className="px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5 transition-all"
               >
@@ -90,7 +170,7 @@ export const KospView: React.FC<KospViewProps> = ({
                 className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-md shadow-sky-200 flex items-center gap-1.5 transition-transform hover:scale-105"
               >
                 <Printer className="w-4 h-4" />
-                <span>Cetak Dokumen Resmi</span>
+                <span>Pratinjau & Cetak KOSP</span>
               </button>
             </>
           )}
@@ -98,7 +178,7 @@ export const KospView: React.FC<KospViewProps> = ({
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="no-print flex items-center gap-2 overflow-x-auto pb-1">
         <button
           onClick={() => setActiveTab('karakteristik')}
           className={`px-4 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
@@ -374,28 +454,38 @@ export const KospView: React.FC<KospViewProps> = ({
         )}
 
       </div>
+    </div>
 
       {/* Official Print Preview Modal */}
       {showPrintModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-slate-200 max-h-[90vh] overflow-y-auto print-container">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto print:static print:inset-auto print:bg-white print:p-0 print:block print:overflow-visible">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-slate-200 max-h-[90vh] overflow-y-auto print-container print:max-h-none print:overflow-visible print:my-0">
             
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 no-print">
               <div>
                 <h3 className="font-display font-bold text-lg text-slate-800">
-                  Pratinjau Cetak Dokumen Resmi KOSP
+                  Pratinjau & Cetak Dokumen Resmi KOSP
                 </h3>
                 <span className="text-xs text-slate-500">
                   Format resmi pengesahan kurikulum dinas pendidikan
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
-                  onClick={handlePrint}
-                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
                 >
-                  <Printer className="w-4 h-4" />
-                  <span>Cetak Sekarang (Print / PDF)</span>
+                  {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadWord}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
                 </button>
                 <button
                   onClick={() => setShowPrintModal(false)}
@@ -407,7 +497,7 @@ export const KospView: React.FC<KospViewProps> = ({
             </div>
 
             {/* Official KOSP Document Sheet */}
-            <div className="mt-6 font-serif text-slate-900 text-sm space-y-6 max-w-3xl mx-auto">
+            <div ref={printContentRef} className="mt-6 font-serif text-slate-900 text-sm space-y-6 max-w-3xl mx-auto print:mt-0 print:max-w-full">
               
               {/* Kop Surat Resmi */}
               <div className="text-center border-b-2 border-slate-900 pb-4">
@@ -484,13 +574,13 @@ export const KospView: React.FC<KospViewProps> = ({
                     Pengawas Pembina PAUD
                   </p>
                   <p className="font-bold underline text-slate-900">
-                    Dra. Hj. Nurjanah, M.Pd
+                    {currentNamaPengawas}
                   </p>
-                  <p className="text-[11px] text-slate-600">NIP. 19710314 199803 2 004</p>
+                  <p className="text-[11px] text-slate-600">NIP. {currentNipPengawas}</p>
                 </div>
                 <div>
                   <p className="text-slate-600 mb-16">
-                    {schoolProfile.kota}, 14 Juli 2026<br />
+                    {schoolProfile.kota}, {currentTanggalPenetapan}<br />
                     Kepala {schoolProfile.namaSekolah}
                   </p>
                   <p className="font-bold underline text-slate-900">
@@ -506,6 +596,79 @@ export const KospView: React.FC<KospViewProps> = ({
         </div>
       )}
 
-    </div>
+      {/* Edit Pengawas Pembina PAUD Modal */}
+      {showPengawasModal && (
+        <div className="no-print fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-amber-200 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-display font-bold text-lg text-slate-800">
+                Edit Pengawas Pembina PAUD
+              </h3>
+              <button
+                onClick={() => setShowPengawasModal(false)}
+                className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3.5 my-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Nama Pengawas Pembina PAUD
+                </label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Dra. Hj. Nurjanah, M.Pd"
+                  value={pengawasNama}
+                  onChange={(e) => setPengawasNama(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  NIP Pengawas Pembina PAUD
+                </label>
+                <input
+                  type="text"
+                  placeholder="Contoh: 19710314 199803 2 004"
+                  value={pengawasNip}
+                  onChange={(e) => setPengawasNip(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowPengawasModal(false)}
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleSavePengawas}
+                className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Simpan Pengawas</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <TanggalPenetapanModal
+        isOpen={showTanggalModal}
+        title="Edit Tanggal Penetapan KOSP"
+        initialValue={currentTanggalPenetapan}
+        helperText={`Akan ditampilkan pada pengesahan KOSP sebagai: ${schoolProfile.kota}, [Tanggal]`}
+        onClose={() => setShowTanggalModal(false)}
+        onSave={handleSaveTanggalPenetapan}
+      />
+    </>
   );
 };

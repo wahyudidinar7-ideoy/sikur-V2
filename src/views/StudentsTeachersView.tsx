@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Sparkles, 
   Plus, 
@@ -11,15 +11,24 @@ import {
   MapPin, 
   Star, 
   FileText,
-  Check
+  Check,
+  Printer,
+  BadgeCheck,
+  CreditCard,
+  Upload,
+  Download,
+  Loader2
 } from 'lucide-react';
-import { Student, Teacher, ClassType } from '../types';
+import { Student, Teacher, ClassType, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
+import { getPrincipalInfo, getClassTeacherName } from '../utils/teacherSync';
+import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface StudentsTeachersViewProps {
   students: Student[];
   teachers: Teacher[];
   activeClass: ClassType;
+  schoolProfile: SchoolProfile;
   onSaveStudents: (list: Student[]) => void;
   onSaveTeachers: (list: Teacher[]) => void;
   onNavigateToAssessment: (studentId: string) => void;
@@ -30,6 +39,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
   students,
   teachers,
   activeClass,
+  schoolProfile,
   onSaveStudents,
   onSaveTeachers,
   onNavigateToAssessment,
@@ -52,6 +62,117 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
   const [teacherPendidikan, setTeacherPendidikan] = useState('');
   const [teacherTelepon, setTeacherTelepon] = useState('');
   const [teacherFoto, setTeacherFoto] = useState('');
+
+  // Print Preview Modals State
+  const [showStudentPrintModal, setShowStudentPrintModal] = useState(false);
+  const [printStudentFilter, setPrintStudentFilter] = useState<string>(filterClass);
+  const [showTeacherPrintModal, setShowTeacherPrintModal] = useState(false);
+  const [showIdCardModal, setShowIdCardModal] = useState(false);
+  const [selectedIdCardTeacherId, setSelectedIdCardTeacherId] = useState<string>('all');
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const studentPrintRef = useRef<HTMLDivElement>(null);
+  const teacherPrintRef = useRef<HTMLDivElement>(null);
+  const idCardPrintRef = useRef<HTMLDivElement>(null);
+
+  const principal = getPrincipalInfo(teachers, schoolProfile);
+  const anyPrintModalOpen = showStudentPrintModal || showTeacherPrintModal || showIdCardModal;
+
+  const handleOpenStudentPrint = () => {
+    setPrintStudentFilter(filterClass);
+    setShowStudentPrintModal(true);
+  };
+
+  const handleOpenTeacherIdCards = (teacherId: string = 'all') => {
+    setSelectedIdCardTeacherId(teacherId);
+    setShowIdCardModal(true);
+  };
+
+  const handleDownloadStudentsPdf = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(studentPrintRef.current, {
+        title: `Daftar_Siswa_${printStudentFilter === 'Semua' ? 'Semua_Kelas' : `Kelas_${printStudentFilter}`}`,
+        orientation: 'landscape',
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadStudentsWord = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(studentPrintRef.current, {
+        title: `Daftar_Siswa_${printStudentFilter === 'Semua' ? 'Semua_Kelas' : `Kelas_${printStudentFilter}`}`,
+        orientation: 'landscape',
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
+  };
+
+  const handleDownloadTeachersPdf = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(teacherPrintRef.current, {
+        title: `Data_Guru_dan_Kepala_TK_${schoolProfile.namaSekolah}`,
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadTeachersWord = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(teacherPrintRef.current, {
+        title: `Data_Guru_dan_Kepala_TK_${schoolProfile.namaSekolah}`,
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
+  };
+
+  const handleDownloadIdCardsPdf = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(idCardPrintRef.current, {
+        title: `Tanda_Pengenal_Guru_${schoolProfile.namaSekolah}`,
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadIdCardsWord = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(idCardPrintRef.current, {
+        title: `Tanda_Pengenal_Guru_${schoolProfile.namaSekolah}`,
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
+  };
+
+  const printableStudents = students.filter(s => {
+    const matchClass = printStudentFilter === 'Semua' || s.kelompok === printStudentFilter;
+    const matchSearch = s.namaLengkap.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.namaPanggilan.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.nisn.includes(searchQuery);
+    return matchClass && matchSearch;
+  });
+
+  const printableIdTeachers = selectedIdCardTeacherId === 'all'
+    ? teachers
+    : teachers.filter(t => t.id === selectedIdCardTeacherId);
 
   // Form fields
   const [namaLengkap, setNamaLengkap] = useState('');
@@ -161,6 +282,46 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
     }
   };
 
+  const handleStudentPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Mohon pilih file gambar (JPG, PNG, WEBP).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 360;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          setFotoUrl(canvas.toDataURL('image/jpeg', 0.85));
+        } else {
+          setFotoUrl(result);
+        }
+      };
+      img.onerror = () => setFotoUrl(result);
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleOpenAddTeacher = () => {
     setEditingTeacher(null);
     setTeacherNama('');
@@ -229,10 +390,11 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className={anyPrintModalOpen ? 'space-y-6 no-print' : 'space-y-6'}>
       
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-emerald-200/80 shadow-xs">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-emerald-200/80 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-400 to-teal-500 text-white flex items-center justify-center text-2xl shadow-sm shadow-emerald-200">
             🎒
@@ -247,30 +409,55 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {activeTab === 'siswa' && (
-            <button
-              onClick={handleOpenAddStudent}
-              className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5 transition-transform hover:scale-105"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Tambah Siswa Baru</span>
-            </button>
+            <>
+              <button
+                onClick={handleOpenStudentPrint}
+                className="px-4 py-2.5 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Pratinjau & Cetak Siswa</span>
+              </button>
+              <button
+                onClick={handleOpenAddStudent}
+                className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5 transition-transform hover:scale-105"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Tambah Siswa Baru</span>
+              </button>
+            </>
           )}
           {activeTab === 'guru' && (
-            <button
-              onClick={handleOpenAddTeacher}
-              className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5 transition-transform hover:scale-105"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Tambah Guru / PTK</span>
-            </button>
+            <>
+              <button
+                onClick={() => handleOpenTeacherIdCards('all')}
+                className="px-4 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>Pratinjau & Cetak Tanda Pengenal</span>
+              </button>
+              <button
+                onClick={() => setShowTeacherPrintModal(true)}
+                className="px-4 py-2.5 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Pratinjau & Cetak Guru</span>
+              </button>
+              <button
+                onClick={handleOpenAddTeacher}
+                className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5 transition-transform hover:scale-105"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Tambah Guru / PTK</span>
+              </button>
+            </>
           )}
         </div>
       </div>
 
       {/* Tabs and Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center p-1 bg-white rounded-2xl border border-slate-200 shadow-2xs">
           <button
             onClick={() => setActiveTab('siswa')}
@@ -475,11 +662,19 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] font-bold text-emerald-600">
                   ✓ Dapodik PAUD
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    onClick={() => handleOpenTeacherIdCards(teacher.id)}
+                    className="px-2.5 py-1 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-xs flex items-center gap-1 transition-colors"
+                    title="Pratinjau & Cetak Tanda Pengenal Guru"
+                  >
+                    <BadgeCheck className="w-3.5 h-3.5 text-sky-600" />
+                    <span>Pratinjau & Cetak ID</span>
+                  </button>
                   <button
                     onClick={() => handleOpenEditTeacher(teacher)}
                     className="px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1 transition-colors"
@@ -519,6 +714,61 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
             </div>
 
             <div className="space-y-3 my-4 text-xs max-h-[70vh] overflow-y-auto pr-1">
+              {/* Pas Foto Siswa Section */}
+              <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 space-y-2.5">
+                <label className="block font-bold text-emerald-950">
+                  Pas Foto Siswa (3x4 / Foto Profil)
+                </label>
+                <div className="flex items-start gap-3.5">
+                  <div className="w-20 h-24 rounded-2xl border-2 border-emerald-300 bg-white overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
+                    {fotoUrl ? (
+                      <img
+                        src={fotoUrl}
+                        alt={namaLengkap || 'Pas Foto Siswa'}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User className="w-8 h-8 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Unggah Pas Foto</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleStudentPhotoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setFotoUrl(`https://api.dicebear.com/7.x/avataaars/svg?seed=Putra${Date.now()}&backgroundColor=b6e3f4`)}
+                        className="px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-[10px] font-semibold"
+                      >
+                        👦 Avatar Putra
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFotoUrl(`https://api.dicebear.com/7.x/avataaars/svg?seed=Putri${Date.now()}&backgroundColor=ffd5dc`)}
+                        className="px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-[10px] font-semibold"
+                      >
+                        👧 Avatar Putri
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Atau tempel URL foto siswa (https://...)"
+                      value={fotoUrl}
+                      onChange={(e) => setFotoUrl(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-[11px] focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Nama Lengkap</label>
@@ -794,5 +1044,493 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
       )}
 
     </div>
+
+      {/* PRINT PREVIEW MODAL 1: DATA SISWA */}
+      {showStudentPrintModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto print:static print:inset-auto print:bg-white print:p-0 print:block print:overflow-visible">
+          <div className="bg-white rounded-3xl max-w-5xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-slate-200 max-h-[90vh] overflow-y-auto print-container print:max-h-none print:overflow-visible print:my-0">
+            
+            {/* Modal Control Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 no-print">
+              <div>
+                <h3 className="font-display font-bold text-lg text-slate-800">
+                  Pratinjau & Cetak Daftar Peserta Didik
+                </h3>
+                <span className="text-xs text-slate-500">
+                  Format buku induk / daftar siswa resmi {schoolProfile.namaSekolah}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center bg-slate-100 p-1 rounded-full text-xs font-bold">
+                  {['Semua', 'A', 'B'].map((cls) => (
+                    <button
+                      key={cls}
+                      onClick={() => setPrintStudentFilter(cls)}
+                      className={`px-3 py-1 rounded-full transition-all ${
+                        printStudentFilter === cls
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {cls === 'Semua' ? 'Semua Kelas' : `Kelas ${cls}`}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={handleDownloadStudentsPdf}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadStudentsWord}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+                </button>
+                <button
+                  onClick={() => setShowStudentPrintModal(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Content */}
+            <div ref={studentPrintRef} className="mt-6 space-y-5 font-sans print:mt-0">
+              {/* Kop Surat */}
+              <div className="text-center border-b-2 border-slate-800 pb-3">
+                <h2 className="text-sm font-bold uppercase tracking-widest text-slate-900">
+                  {schoolProfile.namaSekolah}
+                </h2>
+                <p className="text-[11px] text-slate-600">
+                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp: {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
+                </p>
+              </div>
+
+              <div className="text-center">
+                <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
+                  DAFTAR DATA PESERTA DIDIK
+                </h1>
+                <p className="text-xs text-slate-600 mt-1">
+                  Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {schoolProfile.semesterAktif} •{' '}
+                  {printStudentFilter === 'Semua' ? 'Seluruh Kelompok (A & B)' : `Kelompok ${printStudentFilter}`}
+                </p>
+                <div className="flex items-center justify-center gap-3 mt-2 text-[11px] font-bold text-slate-700">
+                  <span className="bg-emerald-50 border border-emerald-200 px-3 py-0.5 rounded-full">
+                    Total: {printableStudents.length} Siswa
+                  </span>
+                  <span className="bg-sky-50 border border-sky-200 px-3 py-0.5 rounded-full">
+                    Laki-laki: {printableStudents.filter(s => s.jenisKelamin === 'Laki-laki').length}
+                  </span>
+                  <span className="bg-pink-50 border border-pink-200 px-3 py-0.5 rounded-full">
+                    Perempuan: {printableStudents.filter(s => s.jenisKelamin === 'Perempuan').length}
+                  </span>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[11px] border-collapse border border-slate-300">
+                  <thead className="bg-slate-100 text-slate-900 font-bold uppercase">
+                    <tr>
+                      <th className="py-2 px-2.5 border border-slate-300 text-center w-8">No</th>
+                      <th className="py-2 px-2.5 border border-slate-300 text-center w-12">Foto</th>
+                      <th className="py-2 px-2.5 border border-slate-300">Nama Lengkap & Panggilan</th>
+                      <th className="py-2 px-2.5 border border-slate-300 text-center w-10">L/P</th>
+                      <th className="py-2 px-2.5 border border-slate-300">NISN / Kelas</th>
+                      <th className="py-2 px-2.5 border border-slate-300">Tempat, Tgl Lahir</th>
+                      <th className="py-2 px-2.5 border border-slate-300">Orang Tua / Wali & Telp</th>
+                      <th className="py-2 px-2.5 border border-slate-300">Alamat</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {printableStudents.length > 0 ? (
+                      printableStudents.map((s, i) => (
+                        <tr key={s.id} className="break-inside-avoid">
+                          <td className="py-2 px-2.5 border border-slate-300 text-center font-bold">{i + 1}</td>
+                          <td className="py-1.5 px-2 border border-slate-300 text-center">
+                            <img
+                              src={s.fotoUrl}
+                              alt={s.namaPanggilan}
+                              className="w-8 h-8 rounded-full mx-auto object-cover border border-slate-300"
+                            />
+                          </td>
+                          <td className="py-2 px-2.5 border border-slate-300">
+                            <div className="font-bold text-slate-900">{s.namaLengkap}</div>
+                            <div className="text-[10px] text-slate-500">Panggilan: {s.namaPanggilan}</div>
+                          </td>
+                          <td className="py-2 px-2.5 border border-slate-300 text-center font-bold">
+                            {s.jenisKelamin === 'Laki-laki' ? 'L' : 'P'}
+                          </td>
+                          <td className="py-2 px-2.5 border border-slate-300">
+                            <div className="font-semibold">{s.nisn}</div>
+                            <div className="text-[10px] text-slate-600">Kelompok {s.kelompok}</div>
+                          </td>
+                          <td className="py-2 px-2.5 border border-slate-300">{s.tempatTanggalLahir}</td>
+                          <td className="py-2 px-2.5 border border-slate-300">
+                            <div>Ayah: {s.namaAyah || '-'}</div>
+                            <div>Ibu: {s.namaIbu || '-'}</div>
+                            <div className="text-[10px] text-slate-500">{s.teleponOrtu}</div>
+                          </td>
+                          <td className="py-2 px-2.5 border border-slate-300 text-[10px]">{s.alamat}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={8} className="py-6 text-center text-slate-400 italic border border-slate-300">
+                          Tidak ada data siswa untuk ditampilkan.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Signature Block */}
+              <div className="pt-6 grid grid-cols-2 text-center text-xs break-inside-avoid">
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    Mengetahui,<br />
+                    Kepala {schoolProfile.namaSekolah}
+                  </p>
+                  <p className="font-bold underline text-slate-900">{principal.nama}</p>
+                  <p className="text-[11px] text-slate-600">NIP. {principal.nip}</p>
+                </div>
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    {schoolProfile.kota}, {schoolProfile.tahunAjaran}<br />
+                    {printStudentFilter === 'A' || printStudentFilter === 'B'
+                      ? `Guru Kelas ${printStudentFilter}`
+                      : `Guru Kelas ${activeClass}`}
+                  </p>
+                  <p className="font-bold underline text-slate-900">
+                    {getClassTeacherName(
+                      teachers,
+                      printStudentFilter === 'A' || printStudentFilter === 'B' ? printStudentFilter : activeClass
+                    )}
+                  </p>
+                  <p className="text-[11px] text-slate-600">Penanggung Jawab Data Kelas</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PRINT PREVIEW MODAL 2: DATA GURU & KEPALA TK */}
+      {showTeacherPrintModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto print:static print:inset-auto print:bg-white print:p-0 print:block print:overflow-visible">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-slate-200 max-h-[90vh] overflow-y-auto print-container print:max-h-none print:overflow-visible print:my-0">
+            
+            {/* Modal Control Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 no-print">
+              <div>
+                <h3 className="font-display font-bold text-lg text-slate-800">
+                  Pratinjau & Cetak Data Guru & Kepala TK
+                </h3>
+                <span className="text-xs text-slate-500">
+                  Daftar resmi Kepala Sekolah dan Tenaga Pendidik PAUD
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={handleDownloadTeachersPdf}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadTeachersWord}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+                </button>
+                <button
+                  onClick={() => setShowTeacherPrintModal(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Content */}
+            <div ref={teacherPrintRef} className="mt-6 space-y-5 font-sans print:mt-0">
+              {/* Kop Surat */}
+              <div className="text-center border-b-2 border-slate-800 pb-3">
+                <h2 className="text-sm font-bold uppercase tracking-widest text-slate-900">
+                  {schoolProfile.namaSekolah}
+                </h2>
+                <p className="text-[11px] text-slate-600">
+                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp: {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
+                </p>
+              </div>
+
+              <div className="text-center">
+                <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
+                  DAFTAR DATA GURU & KEPALA TAMAN KANAK-KANAK
+                </h1>
+                <p className="text-xs text-slate-600 mt-1">
+                  Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {schoolProfile.semesterAktif} • Total {teachers.length} Pendidik & Tenaga Kependidikan
+                </p>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[11px] border-collapse border border-slate-300">
+                  <thead className="bg-slate-100 text-slate-900 font-bold uppercase">
+                    <tr>
+                      <th className="py-2 px-2.5 border border-slate-300 text-center w-8">No</th>
+                      <th className="py-2 px-2.5 border border-slate-300 text-center w-14">Foto</th>
+                      <th className="py-2 px-2.5 border border-slate-300">Nama Lengkap & Gelar</th>
+                      <th className="py-2 px-2.5 border border-slate-300">NIP / NUPTK</th>
+                      <th className="py-2 px-2.5 border border-slate-300">Jabatan / Tugas</th>
+                      <th className="py-2 px-2.5 border border-slate-300">Pendidikan Terakhir</th>
+                      <th className="py-2 px-2.5 border border-slate-300">No. Telepon / WA</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {teachers.map((t, i) => (
+                      <tr key={t.id} className="break-inside-avoid">
+                        <td className="py-2.5 px-2.5 border border-slate-300 text-center font-bold">{i + 1}</td>
+                        <td className="py-1.5 px-2 border border-slate-300 text-center">
+                          <img
+                            src={t.fotoUrl}
+                            alt={t.nama}
+                            className="w-9 h-9 rounded-full mx-auto object-cover border border-slate-300"
+                          />
+                        </td>
+                        <td className="py-2.5 px-2.5 border border-slate-300 font-bold text-slate-900">{t.nama}</td>
+                        <td className="py-2.5 px-2.5 border border-slate-300">{t.nip}</td>
+                        <td className="py-2.5 px-2.5 border border-slate-300 font-semibold text-emerald-800">{t.jabatan}</td>
+                        <td className="py-2.5 px-2.5 border border-slate-300">{t.pendidikanTerakhir}</td>
+                        <td className="py-2.5 px-2.5 border border-slate-300">{t.telepon}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Signature Block */}
+              <div className="pt-6 grid grid-cols-2 text-center text-xs break-inside-avoid">
+                <div></div>
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    {schoolProfile.kota}, {schoolProfile.tahunAjaran}<br />
+                    Kepala {schoolProfile.namaSekolah}
+                  </p>
+                  <p className="font-bold underline text-slate-900">{principal.nama}</p>
+                  <p className="text-[11px] text-slate-600">NIP. {principal.nip}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PRINT PREVIEW MODAL 3: TANDA PENGENAL (ID CARD) GURU MENARIK & SIAP CETAK */}
+      {showIdCardModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto print:static print:inset-auto print:bg-white print:p-0 print:block print:overflow-visible">
+          <div className="bg-white rounded-3xl max-w-5xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-amber-200 max-h-[90vh] overflow-y-auto print-container print:max-h-none print:overflow-visible print:my-0">
+            
+            {/* Modal Control Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 no-print">
+              <div>
+                <h3 className="font-display font-bold text-lg text-slate-800 flex items-center gap-2">
+                  <span>🪪</span>
+                  <span>Pratinjau & Cetak Tanda Pengenal Guru PAUD</span>
+                </h3>
+                <span className="text-xs text-slate-500">
+                  Desain kartu identitas siap cetak, gunting & laminating untuk Kepala TK & Guru
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={selectedIdCardTeacherId}
+                  onChange={(e) => setSelectedIdCardTeacherId(e.target.value)}
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-full text-xs font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
+                >
+                  <option value="all">Semua Guru & Kepala TK ({teachers.length} Kartu)</option>
+                  {teachers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nama} ({t.jabatan})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleDownloadIdCardsPdf}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadIdCardsWord}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+                </button>
+                <button
+                  onClick={() => setShowIdCardModal(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 mb-5 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-2 no-print">
+              <span>💡</span>
+              <span>
+                <strong>Tips Cetak:</strong> Aktifkan opsi <em>Background graphics / Grafis latar belakang</em> di dialog Print browser agar gradasi warna tanda pengenal tercetak penuh dan cerah. Garis putus-putus berfungsi sebagai panduan gunting.
+              </span>
+            </div>
+
+            {/* Cards Grid */}
+            <div ref={idCardPrintRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2 gap-6 justify-items-center py-2">
+              {printableIdTeachers.map((teacher, idx) => {
+                const roleStyles =
+                  teacher.jabatan === 'Kepala Sekolah'
+                    ? {
+                        headerGradient: 'from-amber-500 via-orange-500 to-rose-500',
+                        badge: 'bg-amber-100 text-amber-900 border-amber-300',
+                        ring: 'border-amber-300',
+                        footer: 'bg-amber-50 text-amber-900 border-amber-200',
+                        emoji: '👑',
+                      }
+                    : teacher.jabatan === 'Guru Kelas A'
+                    ? {
+                        headerGradient: 'from-emerald-500 via-teal-500 to-cyan-500',
+                        badge: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+                        ring: 'border-emerald-300',
+                        footer: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+                        emoji: '🌟',
+                      }
+                    : teacher.jabatan === 'Guru Kelas B'
+                    ? {
+                        headerGradient: 'from-sky-500 via-blue-500 to-indigo-500',
+                        badge: 'bg-sky-100 text-sky-900 border-sky-300',
+                        ring: 'border-sky-300',
+                        footer: 'bg-sky-50 text-sky-900 border-sky-200',
+                        emoji: '🚀',
+                      }
+                    : {
+                        headerGradient: 'from-pink-500 via-rose-400 to-purple-500',
+                        badge: 'bg-pink-100 text-pink-900 border-pink-300',
+                        ring: 'border-pink-300',
+                        footer: 'bg-pink-50 text-pink-900 border-pink-200',
+                        emoji: '🎨',
+                      };
+
+                return (
+                  <div
+                    key={teacher.id}
+                    className="p-2 border-2 border-dashed border-slate-300 rounded-3xl bg-white break-inside-avoid print-exact-colors"
+                  >
+                    <div className="w-[252px] rounded-2xl overflow-hidden border border-slate-200 shadow-md bg-white flex flex-col">
+                      
+                      {/* Lanyard Header Banner */}
+                      <div className={`relative bg-gradient-to-br ${roleStyles.headerGradient} text-white pt-3 pb-12 px-4 text-center overflow-hidden`}>
+                        {/* Decorative circles */}
+                        <div className="w-20 h-20 rounded-full bg-white/15 absolute -top-6 -left-6" />
+                        <div className="w-16 h-16 rounded-full bg-white/15 absolute -bottom-4 -right-4" />
+
+                        {/* Lanyard Punch Slot */}
+                        <div className="w-11 h-2.5 rounded-full bg-white/95 border border-slate-200 mx-auto mb-2.5 shadow-inner relative z-10" />
+
+                        <div className="relative z-10">
+                          <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-widest opacity-95">
+                            <span>🌈</span>
+                            <span>{schoolProfile.namaSekolah}</span>
+                          </div>
+                          <p className="text-[9px] text-white/85 font-semibold mt-0.5">
+                            NPSN: {schoolProfile.npsn} • {schoolProfile.kota}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Portrait Avatar */}
+                      <div className="-mt-10 relative z-10 flex justify-center">
+                        <div className={`p-1 rounded-full bg-white shadow-md border-2 ${roleStyles.ring}`}>
+                          <img
+                            src={teacher.fotoUrl}
+                            alt={teacher.nama}
+                            className="w-20 h-20 rounded-full object-cover bg-slate-50"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Teacher Details */}
+                      <div className="px-4 pt-2.5 pb-3 text-center space-y-2.5 flex-1">
+                        <div>
+                          <h4 className="font-display font-extrabold text-sm text-slate-900 leading-tight">
+                            {teacher.nama}
+                          </h4>
+                          <span className={`inline-flex items-center gap-1 mt-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${roleStyles.badge}`}>
+                            <span>{roleStyles.emoji}</span>
+                            <span>{teacher.jabatan}</span>
+                          </span>
+                        </div>
+
+                        <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100 text-[10px] text-left space-y-1">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-400 font-semibold shrink-0">NIP / NUPTK</span>
+                            <span className="font-bold text-slate-700 text-right truncate">{teacher.nip}</span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-400 font-semibold shrink-0">Pendidikan</span>
+                            <span className="font-bold text-slate-700 text-right truncate">{teacher.pendidikanTerakhir}</span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-400 font-semibold shrink-0">No. HP / WA</span>
+                            <span className="font-bold text-slate-700 text-right truncate">{teacher.telepon}</span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-400 font-semibold shrink-0">Tahun Ajar</span>
+                            <span className="font-bold text-emerald-700 text-right">{schoolProfile.tahunAjaran}</span>
+                          </div>
+                        </div>
+
+                        {/* Barcode-style ID Strip */}
+                        <div className="pt-0.5 flex flex-col items-center gap-1">
+                          <div className="flex items-center justify-center gap-[2px] h-4 opacity-70">
+                            {[2, 1, 3, 1, 2, 2, 1, 3, 1, 2, 1, 2, 3, 1, 2, 1, 3, 2].map((w, bIdx) => (
+                              <span
+                                key={bIdx}
+                                className="bg-slate-800 h-full inline-block rounded-2xs"
+                                style={{ width: `${w}px` }}
+                              />
+                            ))}
+                          </div>
+                          <span className="text-[8px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+                            PTK-{String(idx + 1).padStart(2, '0')} • {teacher.id.toUpperCase().slice(0, 10)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Card Footer */}
+                      <div className={`px-3 py-2 border-t text-center text-[9px] font-extrabold tracking-wider uppercase ${roleStyles.footer}`}>
+                        Kartu Identitas Pendidik PAUD
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };

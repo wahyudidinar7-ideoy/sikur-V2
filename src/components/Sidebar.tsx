@@ -86,13 +86,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpenMobile && (
         <div 
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden no-print"
         />
       )}
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-gradient-to-b from-amber-50/90 via-orange-50/50 to-emerald-50/60 border-r border-amber-200/60 p-4 flex flex-col justify-between transition-transform duration-200 ease-in-out ${
+        className={`no-print fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-gradient-to-b from-amber-50/90 via-orange-50/50 to-emerald-50/60 border-r border-amber-200/60 p-4 flex flex-col justify-between transition-transform duration-200 ease-in-out ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >

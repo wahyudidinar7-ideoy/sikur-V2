@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Sparkles, 
   Printer, 
@@ -14,15 +14,22 @@ import {
   Edit3,
   Clock,
   ArrowRight,
-  Info
+  Info,
+  Download,
+  Loader2,
+  FileText
 } from 'lucide-react';
-import { RpphItem, ActivityStep, PlayAreaType, SchoolProfile, ClassType, SemesterType, BankActivityItem } from '../types';
+import { RpphItem, ActivityStep, PlayAreaType, SchoolProfile, ClassType, SemesterType, BankActivityItem, Teacher } from '../types';
 import { generateAutoRpph } from '../utils/aiGenerator';
 import { fireJoyfulConfetti } from '../utils/confetti';
+import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
+import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface RpphViewProps {
   rpphList: RpphItem[];
   schoolProfile: SchoolProfile;
+  teachers: Teacher[];
   activeClass: ClassType;
   bankActivities: BankActivityItem[];
   onSaveRpphList: (list: RpphItem[]) => void;
@@ -32,6 +39,7 @@ interface RpphViewProps {
 export const RpphView: React.FC<RpphViewProps> = ({
   rpphList,
   schoolProfile,
+  teachers,
   activeClass,
   bankActivities,
   onSaveRpphList,
@@ -39,13 +47,22 @@ export const RpphView: React.FC<RpphViewProps> = ({
 }) => {
   // Filter RPPH by active class
   const classRpphList = rpphList.filter(r => r.kelompok === activeClass);
-  const [selectedRpphId, setSelectedRpphId] = useState<string>(classRpphList[0]?.id || rpphList[0]?.id || '');
+  const [selectedRpphId, setSelectedRpphId] = useState<string>(classRpphList[0]?.id || '');
 
-  const activeRpph = rpphList.find(r => r.id === selectedRpphId) || classRpphList[0] || rpphList[0];
+  const activeRpph = classRpphList.find(r => r.id === selectedRpphId) || classRpphList[0];
 
   const [formData, setFormData] = useState<RpphItem>(activeRpph);
+  const classTeacher = formData ? getClassTeacher(teachers, formData.kelompok) : undefined;
+  const classTeacherName = formData ? getClassTeacherName(teachers, formData.kelompok) : '';
+  const principal = getPrincipalInfo(teachers, schoolProfile);
   const [isEditing, setIsEditing] = useState(false);
   const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [showTanggalModal, setShowTanggalModal] = useState(false);
+  const [showPrintModal, setShowPrintModal] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
+  const currentTanggalPenetapan = formData ? formData.tanggalPenetapan || formData.tanggal : '';
 
   // AI Modal State
   const [showAiModal, setShowAiModal] = useState(false);
@@ -56,13 +73,20 @@ export const RpphView: React.FC<RpphViewProps> = ({
   // Bank Picker Modal State
   const [showBankPicker, setShowBankPicker] = useState(false);
 
-  // Sync form when active selection changes
+  // Sync selectedRpphId when activeClass or rpphList changes
+  React.useEffect(() => {
+    if (!classRpphList.some(r => r.id === selectedRpphId)) {
+      setSelectedRpphId(classRpphList[0]?.id || '');
+    }
+  }, [activeClass, rpphList]);
+
+  // Sync form when active selection or activeClass changes
   React.useEffect(() => {
     if (activeRpph) {
       setFormData(activeRpph);
       setIsEditing(false);
     }
-  }, [selectedRpphId, rpphList]);
+  }, [activeRpph?.id, activeClass, rpphList]);
 
   const handleSave = () => {
     const exists = rpphList.some(r => r.id === formData.id);
@@ -74,6 +98,22 @@ export const RpphView: React.FC<RpphViewProps> = ({
     }
     onSaveRpphList(updated);
     setIsEditing(false);
+    fireJoyfulConfetti();
+  };
+
+  const handleSaveTanggalPenetapan = (value: string) => {
+    if (!formData) return;
+    const updatedItem: RpphItem = {
+      ...formData,
+      tanggalPenetapan: value.trim() || formData.tanggal,
+    };
+    setFormData(updatedItem);
+    const exists = rpphList.some(r => r.id === updatedItem.id);
+    const updated = exists
+      ? rpphList.map(item => (item.id === updatedItem.id ? updatedItem : item))
+      : [updatedItem, ...rpphList];
+    onSaveRpphList(updated);
+    setShowTanggalModal(false);
     fireJoyfulConfetti();
   };
 
@@ -152,14 +192,34 @@ export const RpphView: React.FC<RpphViewProps> = ({
     });
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = async () => {
+    if (!formData || isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(printContentRef.current, {
+        title: `RPPH_${formData.hari}_${formData.tanggal}_Kelompok_${formData.kelompok}`,
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
   };
 
-  if (!formData) {
+  const handleDownloadWord = async () => {
+    if (!formData || isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(printContentRef.current, {
+        title: `RPPH_${formData.hari}_${formData.tanggal}_Kelompok_${formData.kelompok}`,
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
+  };
+
+  if (!activeRpph || !formData) {
     return (
       <div className="bg-white p-8 rounded-3xl text-center border border-slate-200">
-        <p className="text-slate-500 mb-4">Belum ada modul RPPH.</p>
+        <p className="text-slate-500 mb-4">Belum ada modul RPPH untuk Kelas {activeClass}.</p>
         <button
           onClick={() => setShowAiModal(true)}
           className="px-5 py-2.5 rounded-full bg-emerald-600 text-white font-bold text-xs"
@@ -171,10 +231,11 @@ export const RpphView: React.FC<RpphViewProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className={showPrintModal ? 'space-y-6 no-print' : 'space-y-6'}>
       
       {/* Top Banner (MENU UTAMA) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-rose-200/80 shadow-xs">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-rose-200/80 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-pink-500 to-orange-400 text-white flex items-center justify-center text-2xl shadow-sm shadow-rose-200">
             🎨
@@ -231,29 +292,37 @@ export const RpphView: React.FC<RpphViewProps> = ({
           )}
 
           <button
-            onClick={handlePrint}
+            onClick={() => setShowTanggalModal(true)}
+            className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
+          >
+            <Calendar className="w-3.5 h-3.5 text-slate-600" />
+            <span>Edit Tanggal Penetapan</span>
+          </button>
+
+          <button
+            onClick={() => setShowPrintModal(true)}
             className="px-4 py-2 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105"
           >
             <Printer className="w-4 h-4" />
-            <span>Cetak RPPH</span>
+            <span>Pratinjau & Cetak RPPH</span>
           </button>
         </div>
       </div>
 
       {/* RPPH List Selector Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-print">
-        {rpphList.map((rpph) => (
+        {classRpphList.map((rpph) => (
           <button
             key={rpph.id}
             onClick={() => setSelectedRpphId(rpph.id)}
             className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-2 ${
-              selectedRpphId === rpph.id
+              activeRpph?.id === rpph.id
                 ? 'bg-rose-500 text-white shadow-xs font-extrabold'
                 : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
-            <span>{rpph.hari}, {rpph.tanggal} • {rpph.subSubTema.slice(0, 24)}...</span>
+            <span>{rpph.hari}, {rpph.tanggal} (Kelas {rpph.kelompok}) • {rpph.subSubTema.slice(0, 24)}...</span>
           </button>
         ))}
       </div>
@@ -270,7 +339,7 @@ export const RpphView: React.FC<RpphViewProps> = ({
             MODUL AJAR / RENCANA PELAKSANAAN PEMBELAJARAN HARIAN (RPPH)
           </h1>
           <p className="text-[11px] text-slate-500 font-medium">
-            Kurikulum Merdeka PAUD • Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {formData.semester}
+            Kurikulum Merdeka PAUD • Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {formData.semester} • Kelompok {formData.kelompok} • Guru Kelas: {classTeacherName}
           </p>
         </div>
 
@@ -661,19 +730,21 @@ export const RpphView: React.FC<RpphViewProps> = ({
               Kepala {schoolProfile.namaSekolah}
             </p>
             <p className="font-bold underline text-slate-900">
-              {schoolProfile.namaKepalaSekolah}
+              {principal.nama}
             </p>
-            <p className="text-[10px] text-slate-500">NIP. {schoolProfile.nipKepalaSekolah}</p>
+            <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
           </div>
           <div>
             <p className="text-slate-600 mb-14">
-              {schoolProfile.kota}, {formData.tanggal}<br />
+              {schoolProfile.kota}, {currentTanggalPenetapan}<br />
               Guru Pamong / Kelas {formData.kelompok}
             </p>
             <p className="font-bold underline text-slate-900">
-              {formData.kelompok === 'A' ? 'Siti Nurhaliza, S.Pd' : 'Dewi Anggraeni, S.Pd'}
+              {classTeacherName}
             </p>
-            <p className="text-[10px] text-slate-500">Guru Kelas PAUD</p>
+            <p className="text-[10px] text-slate-500">
+              {classTeacher?.nip && classTeacher.nip !== '-' ? `NIP. ${classTeacher.nip}` : 'Guru Kelas PAUD'}
+            </p>
           </div>
         </div>
 
@@ -849,6 +920,295 @@ export const RpphView: React.FC<RpphViewProps> = ({
         </div>
       )}
 
+      <TanggalPenetapanModal
+        isOpen={showTanggalModal}
+        title="Edit Tanggal Penetapan RPPH"
+        initialValue={currentTanggalPenetapan}
+        helperText={`Akan ditampilkan pada pengesahan RPPH ini sebagai: ${schoolProfile.kota}, [Tanggal]`}
+        onClose={() => setShowTanggalModal(false)}
+        onSave={handleSaveTanggalPenetapan}
+      />
+
     </div>
+
+      {/* Print Preview Modal RPPH */}
+      {showPrintModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto print:static print:inset-auto print:bg-white print:p-0 print:block print:overflow-visible">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-slate-200 max-h-[90vh] overflow-y-auto print-container print:max-h-none print:overflow-visible print:my-0">
+            
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 no-print">
+              <div>
+                <h3 className="font-display font-bold text-lg text-slate-800">
+                  Pratinjau & Cetak Modul Ajar / RPPH
+                </h3>
+                <span className="text-xs text-slate-500">
+                  {formData.hari}, {formData.tanggal} • Kelompok {formData.kelompok} • {formData.subSubTema}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadWord}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+                </button>
+                <button
+                  onClick={() => setShowPrintModal(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+
+            <div ref={printContentRef} className="mt-6 space-y-5 font-sans print:mt-0">
+              {/* Header Kop RPPH */}
+              <div className="border-b-2 border-slate-800 pb-3 text-center">
+                <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
+                  {schoolProfile.namaSekolah}
+                </h2>
+                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase">
+                  MODUL AJAR / RENCANA PELAKSANAAN PEMBELAJARAN HARIAN (RPPH)
+                </h1>
+                <p className="text-[11px] text-slate-600 font-medium">
+                  Kurikulum Merdeka PAUD • Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {formData.semester} • Kelompok {formData.kelompok} • Guru Kelas: {classTeacherName}
+                </p>
+              </div>
+
+              {/* Identitas Pembelajaran Grid */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-amber-50/70 p-4 rounded-2xl border border-amber-200/70 text-xs print-exact-colors">
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Hari & Tanggal</span>
+                  <span className="font-extrabold text-slate-800">{formData.hari}, {formData.tanggal}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Kelompok / Usia</span>
+                  <span className="font-extrabold text-slate-800">
+                    Kelompok {formData.kelompok} ({formData.kelompok === 'A' ? 'Usia 4-5 Tahun' : 'Usia 5-6 Tahun'})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Tema & Sub-Tema</span>
+                  <span className="font-extrabold text-emerald-800 block">
+                    {formData.tema} / {formData.subTema}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Topik / Sub-sub Tema</span>
+                  <span className="font-extrabold text-orange-700 block">
+                    {formData.subSubTema}
+                  </span>
+                </div>
+              </div>
+
+              {/* Tujuan Pembelajaran */}
+              <div>
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-700 mb-2 flex items-center gap-1.5">
+                  <span>🎯</span> Tujuan Pembelajaran Harian:
+                </h3>
+                <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs space-y-1 text-slate-700">
+                  {formData.tujuanPembelajaran.map((tp, idx) => (
+                    <div key={idx} className="flex items-start gap-2">
+                      <span className="text-emerald-600 font-bold shrink-0">✓</span>
+                      <span>{tp}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4 Struktur Utama RPPH */}
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 break-inside-avoid print-exact-colors">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="font-display font-bold text-sm text-amber-950">
+                      1. Kegiatan Pembuka (Apersepsi & Gerak Fisik)
+                    </h3>
+                    <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+                      {formData.kegiatanPembuka.waktu}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-700">
+                    <div className="space-y-1.5">
+                      <div>
+                        <span className="font-bold text-slate-800">SOP Penyambutan & Berbaris:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPembuka.sopPenyambutan}</p>
+                      </div>
+                      <div>
+                        <span className="font-bold text-slate-800">Salam & Doa Sebelum Belajar:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPembuka.salamDanDoa}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div>
+                        <span className="font-bold text-slate-800">Apersepsi, Kotak Misteri & Literasi:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPembuka.apersepsiDanLiterasi}</p>
+                      </div>
+                      <div>
+                        <span className="font-bold text-slate-800">Gerak Lagu & Fisik Motorik:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPembuka.gerakLaguFisik}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 print-exact-colors">
+                  <h3 className="font-display font-bold text-sm text-emerald-950 mb-3">
+                    2. Kegiatan Inti (Ragam Main Sentra Bermain PAUD)
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {formData.kegiatanInti.map((step, idx) => (
+                      <div key={step.id} className="p-3 rounded-2xl bg-white border border-slate-200 text-xs space-y-1.5 break-inside-avoid">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-display font-extrabold text-sm text-slate-800">
+                            {idx + 1}. {step.nama}
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-700 shrink-0">
+                            {step.area}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          <span className="font-bold text-slate-700">Alat & Bahan: </span>
+                          <span>{step.alatBahan}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 leading-relaxed">
+                          <span className="font-bold text-slate-700">Langkah: </span>
+                          <span>{step.langkah}</span>
+                        </div>
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px] text-slate-500">
+                          <span>🎯 {step.tujuanTerkait}</span>
+                          <span className="font-bold text-emerald-700">⭐ {step.teknikAsesmen}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-sky-50/50 border border-sky-200/80 break-inside-avoid print-exact-colors">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="font-display font-bold text-sm text-sky-950">
+                      3. Istirahat, Makan Sehat & Bermain Bebas
+                    </h3>
+                    <span className="text-[11px] font-bold text-sky-800 bg-sky-100/80 px-2.5 py-0.5 rounded-full">
+                      {formData.istirahatMakan.waktu}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-700">
+                    <div className="bg-white p-2.5 rounded-xl border border-sky-100">
+                      <span className="font-bold text-sky-900 block mb-0.5">SOP Cuci Tangan 6 Langkah:</span>
+                      <p className="text-[11px] text-slate-600">{formData.istirahatMakan.sopCuciTangan}</p>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-xl border border-sky-100">
+                      <span className="font-bold text-sky-900 block mb-0.5">Doa Makan & Bekal Bergizi:</span>
+                      <p className="text-[11px] text-slate-600">{formData.istirahatMakan.doaMakanDanBekal}</p>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-xl border border-sky-100">
+                      <span className="font-bold text-sky-900 block mb-0.5">Main Bebas Outdoor:</span>
+                      <p className="text-[11px] text-slate-600">{formData.istirahatMakan.mainBebasMotorik}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-200/80 break-inside-avoid print-exact-colors">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="font-display font-bold text-sm text-purple-950">
+                      4. Kegiatan Penutup (Recalling, Refleksi & Doa)
+                    </h3>
+                    <span className="text-[11px] font-bold text-purple-800 bg-purple-100/80 px-2.5 py-0.5 rounded-full">
+                      {formData.kegiatanPenutup.waktu}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-700">
+                    <div className="space-y-1.5">
+                      <div>
+                        <span className="font-bold text-slate-800">Recalling & Refleksi Perasaan:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPenutup.recallingDanRefleksi}</p>
+                      </div>
+                      <div>
+                        <span className="font-bold text-slate-800">Pesan Moral & Karakter Baik:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPenutup.pesanKebaikanMoral}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div>
+                        <span className="font-bold text-slate-800">Doa Pulang & SOP Penjemputan:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPenutup.doaPenutupDanSalam}</p>
+                      </div>
+                      <div>
+                        <span className="font-bold text-slate-800">Info Kegiatan Besok:</span>
+                        <p className="text-slate-600 text-[11px]">{formData.kegiatanPenutup.infoKegiatanBesok}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Media & Teknik Asesmen */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs break-inside-avoid">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="font-bold text-slate-800 block mb-1">📚 Media & Sumber Belajar:</span>
+                  <ul className="list-disc list-inside space-y-0.5 text-slate-600 text-[11px]">
+                    {formData.mediaSumberBelajar.map((m, i) => (
+                      <li key={i}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="font-bold text-slate-800 block mb-1">⭐ Teknik Asesmen yang Digunakan:</span>
+                  <ul className="list-disc list-inside space-y-0.5 text-slate-600 text-[11px]">
+                    {formData.teknikAsesmen.map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {formData.catatanGuru && (
+                <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200 text-xs break-inside-avoid">
+                  <span className="font-bold text-amber-900 block mb-0.5">📝 Catatan Evaluasi Guru:</span>
+                  <p className="text-slate-700 text-[11px] italic">{formData.catatanGuru}</p>
+                </div>
+              )}
+
+              {/* Signatures */}
+              <div className="grid grid-cols-2 text-center text-xs pt-6 border-t border-slate-200 break-inside-avoid">
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    Mengetahui,<br />
+                    Kepala {schoolProfile.namaSekolah}
+                  </p>
+                  <p className="font-bold underline text-slate-900">
+                    {principal.nama}
+                  </p>
+                  <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
+                </div>
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    {schoolProfile.kota}, {currentTanggalPenetapan}<br />
+                    Guru Pamong / Kelas {formData.kelompok}
+                  </p>
+                  <p className="font-bold underline text-slate-900">
+                    {classTeacherName}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    {classTeacher?.nip && classTeacher.nip !== '-' ? `NIP. ${classTeacher.nip}` : 'Guru Kelas PAUD'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </>
   );
 };

@@ -27,6 +27,8 @@ import { RaportView } from './views/RaportView';
 import { StudentsTeachersView } from './views/StudentsTeachersView';
 import { TeacherJournalView } from './views/TeacherJournalView';
 import { fireJoyfulConfetti } from './utils/confetti';
+import { getClassTeacherName, getPrincipalInfo } from './utils/teacherSync';
+import { initialRppmList, initialRpphList } from './data/initialData';
 
 export default function App() {
   // Global Data State initialized from StorageService
@@ -59,10 +61,63 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  // Helper: ensure activeClass always has synced RPPM and RPPH entries
+  const ensureRppmAndRpphForClass = (
+    targetClass: 'A' | 'B',
+    currentRppm: RppmItem[],
+    currentRpph: RpphItem[]
+  ) => {
+    if (!currentRppm.some(r => r.kelompok === targetClass)) {
+      const templateRppm =
+        initialRppmList.find(r => r.kelompok === targetClass) ||
+        currentRppm[0] ||
+        initialRppmList[0];
+      if (templateRppm) {
+        const syncedRppm: RppmItem = {
+          ...templateRppm,
+          id: `rppm-${targetClass.toLowerCase()}-${Date.now()}`,
+          kelompok: targetClass,
+        };
+        const nextRppm = [...currentRppm, syncedRppm];
+        setRppmList(nextRppm);
+        StorageService.saveRppmList(nextRppm);
+      }
+    }
+
+    if (!currentRpph.some(r => r.kelompok === targetClass)) {
+      const templateRpph =
+        initialRpphList.find(r => r.kelompok === targetClass) ||
+        currentRpph[0] ||
+        initialRpphList[0];
+      if (templateRpph) {
+        const syncedRpph: RpphItem = {
+          ...templateRpph,
+          id: `rpph-${targetClass.toLowerCase()}-${Date.now()}`,
+          kelompok: targetClass,
+        };
+        const nextRpph = [syncedRpph, ...currentRpph];
+        setRpphList(nextRpph);
+        StorageService.saveRpphList(nextRpph);
+      }
+    }
+  };
+
+  useEffect(() => {
+    ensureRppmAndRpphForClass(schoolProfile.kelompokAktif, rppmList, rpphList);
+  }, [schoolProfile.kelompokAktif]);
+
   // Updaters with persistence & feedback
   const handleUpdateSchoolProfile = (profile: SchoolProfile) => {
     setSchoolProfile(profile);
     StorageService.saveSchoolProfile(profile);
+    ensureRppmAndRpphForClass(profile.kelompokAktif, rppmList, rpphList);
+    const updatedTeachers = teachers.map((t) =>
+      t.jabatan === 'Kepala Sekolah'
+        ? { ...t, nama: profile.namaKepalaSekolah, nip: profile.nipKepalaSekolah }
+        : t
+    );
+    setTeachers(updatedTeachers);
+    StorageService.saveTeachers(updatedTeachers);
     showToast('Profil TK Berhasil Disimpan 🎉');
   };
 
@@ -82,6 +137,16 @@ export default function App() {
     setPromesList(list);
     StorageService.savePromesList(list);
     showToast('Data PROMES Berhasil Disimpan 🎉');
+  };
+
+  const handleSaveTanggalPenetapanProtaPromes = (type: 'prota' | 'promes', tanggal: string) => {
+    const updated =
+      type === 'prota'
+        ? { ...schoolProfile, tanggalPenetapanProta: tanggal }
+        : { ...schoolProfile, tanggalPenetapanPromes: tanggal };
+    setSchoolProfile(updated);
+    StorageService.saveSchoolProfile(updated);
+    showToast(`Tanggal Penetapan ${type.toUpperCase()} Berhasil Disimpan 🎉`);
   };
 
   const handleSaveRppm = (list: RppmItem[]) => {
@@ -111,6 +176,35 @@ export default function App() {
   const handleSaveTeachers = (list: Teacher[]) => {
     setTeachers(list);
     StorageService.saveTeachers(list);
+
+    const principal = getPrincipalInfo(list, schoolProfile);
+    if (
+      principal.nama !== schoolProfile.namaKepalaSekolah ||
+      principal.nip !== schoolProfile.nipKepalaSekolah
+    ) {
+      const updatedProfile = {
+        ...schoolProfile,
+        namaKepalaSekolah: principal.nama,
+        nipKepalaSekolah: principal.nip,
+      };
+      setSchoolProfile(updatedProfile);
+      StorageService.saveSchoolProfile(updatedProfile);
+    }
+
+    const syncedRaports = raportList.map((raport) => {
+      const student = students.find((s) => s.id === raport.studentId);
+      const kelompok = student?.kelompok || schoolProfile.kelompokAktif;
+      return {
+        ...raport,
+        tandaTangan: {
+          guruKelas: getClassTeacherName(list, kelompok),
+          kepalaSekolah: principal.nama,
+        },
+      };
+    });
+    setRaportList(syncedRaports);
+    StorageService.saveRaportList(syncedRaports);
+
     showToast('Data Guru Berhasil Diperbarui 🎉');
   };
 
@@ -236,7 +330,7 @@ export default function App() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FFF7ED] via-white to-[#ECFDF5] bg-playful-pattern flex flex-col font-sans">
+    <div className="min-h-screen bg-gradient-to-br from-[#FFF7ED] via-white to-[#ECFDF5] bg-playful-pattern print:bg-none print:bg-white print:min-h-0 flex flex-col font-sans">
       
       {/* Hidden file input for restore */}
       <input
@@ -249,14 +343,14 @@ export default function App() {
 
       {/* Floating Success Toast */}
       {toastMessage && (
-        <div className="fixed top-4 right-4 z-50 bg-emerald-700 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 animate-in slide-in-from-top-4 duration-200 border border-emerald-500 text-xs font-bold font-sans">
+        <div className="no-print fixed top-4 right-4 z-50 bg-emerald-700 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 animate-in slide-in-from-top-4 duration-200 border border-emerald-500 text-xs font-bold font-sans">
           <span className="text-base">🎈</span>
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* App Shell */}
-      <div className="flex flex-1 min-h-screen">
+      <div className="flex flex-1 min-h-screen print:block print:min-h-0">
         
         {/* Left Sidebar */}
         <Sidebar
@@ -283,7 +377,7 @@ export default function App() {
           />
 
           {/* Main View Router */}
-          <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto">
+          <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto print:p-0 print:max-w-none print:w-full">
             {activeTab === 'dashboard' && (
               <DashboardView
                 rpphList={rpphList}
@@ -309,8 +403,10 @@ export default function App() {
                 protaList={protaList}
                 promesList={promesList}
                 schoolProfile={schoolProfile}
+                teachers={teachers}
                 onSaveProta={handleSaveProta}
                 onSavePromes={handleSavePromes}
+                onSaveTanggalPenetapan={handleSaveTanggalPenetapanProtaPromes}
               />
             )}
 
@@ -318,6 +414,7 @@ export default function App() {
               <RppmView
                 rppmList={rppmList}
                 schoolProfile={schoolProfile}
+                teachers={teachers}
                 activeClass={activeClass}
                 onSaveRppmList={handleSaveRppm}
                 onNavigateToRpphWithTopic={(rppm) => setActiveTab('rpph')}
@@ -328,6 +425,7 @@ export default function App() {
               <RpphView
                 rpphList={rpphList}
                 schoolProfile={schoolProfile}
+                teachers={teachers}
                 activeClass={activeClass}
                 bankActivities={bankActivities}
                 onSaveRpphList={handleSaveRpph}
@@ -360,6 +458,7 @@ export default function App() {
                 raportList={raportList}
                 assessments={assessments}
                 schoolProfile={schoolProfile}
+                teachers={teachers}
                 activeClass={activeClass}
                 onSaveRaportList={handleSaveRaportList}
               />
@@ -370,6 +469,7 @@ export default function App() {
                 students={students}
                 teachers={teachers}
                 activeClass={activeClass}
+                schoolProfile={schoolProfile}
                 onSaveStudents={handleSaveStudents}
                 onSaveTeachers={handleSaveTeachers}
                 onNavigateToAssessment={handleNavigateToAssessment}

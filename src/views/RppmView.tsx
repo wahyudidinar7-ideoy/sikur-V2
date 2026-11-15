@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Sparkles, 
   Printer, 
@@ -9,14 +9,21 @@ import {
   Calendar, 
   BookOpen, 
   Layers,
-  Wand2
+  Wand2,
+  Download,
+  Loader2,
+  FileText
 } from 'lucide-react';
-import { RppmItem, SchoolProfile, ClassType, SemesterType } from '../types';
+import { RppmItem, SchoolProfile, ClassType, SemesterType, Teacher } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
+import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
+import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface RppmViewProps {
   rppmList: RppmItem[];
   schoolProfile: SchoolProfile;
+  teachers: Teacher[];
   activeClass: ClassType;
   onSaveRppmList: (list: RppmItem[]) => void;
   onNavigateToRpphWithTopic?: (rppm: RppmItem) => void;
@@ -25,28 +32,61 @@ interface RppmViewProps {
 export const RppmView: React.FC<RppmViewProps> = ({
   rppmList,
   schoolProfile,
+  teachers,
   activeClass,
   onSaveRppmList,
   onNavigateToRpphWithTopic
 }) => {
-  const [selectedRppmId, setSelectedRppmId] = useState<string>(rppmList[0]?.id || '');
+  const classRppmList = rppmList.filter(r => r.kelompok === activeClass);
+  const [selectedRppmId, setSelectedRppmId] = useState<string>(classRppmList[0]?.id || '');
   const [isEditing, setIsEditing] = useState(false);
+  const [showTanggalModal, setShowTanggalModal] = useState(false);
+  const [showPrintModal, setShowPrintModal] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
 
-  const currentRppm = rppmList.find(r => r.id === selectedRppmId) || rppmList[0];
+  const currentRppm = classRppmList.find(r => r.id === selectedRppmId) || classRppmList[0];
   const [formData, setFormData] = useState<RppmItem>(currentRppm);
+  const classTeacher = currentRppm ? getClassTeacher(teachers, currentRppm.kelompok) : undefined;
+  const classTeacherName = currentRppm ? getClassTeacherName(teachers, currentRppm.kelompok) : '';
+  const principal = getPrincipalInfo(teachers, schoolProfile);
+  const currentTanggalPenetapan = currentRppm
+    ? currentRppm.tanggalPenetapan || currentRppm.rentangTanggal.split('-')[0].trim()
+    : '';
 
-  // Sync formData when selection changes
+  // Sync selectedRppmId when activeClass or rppmList changes
+  React.useEffect(() => {
+    if (!classRppmList.some(r => r.id === selectedRppmId)) {
+      setSelectedRppmId(classRppmList[0]?.id || '');
+    }
+  }, [activeClass, rppmList]);
+
+  // Sync formData when selection or activeClass changes
   React.useEffect(() => {
     if (currentRppm) {
       setFormData(currentRppm);
       setIsEditing(false);
     }
-  }, [selectedRppmId, rppmList]);
+  }, [currentRppm?.id, activeClass, rppmList]);
 
   const handleSave = () => {
     const updated = rppmList.map(item => item.id === formData.id ? formData : item);
     onSaveRppmList(updated);
     setIsEditing(false);
+    fireJoyfulConfetti();
+  };
+
+  const handleSaveTanggalPenetapan = (value: string) => {
+    if (!currentRppm) return;
+    const updatedItem: RppmItem = {
+      ...formData,
+      tanggalPenetapan: value.trim() || currentRppm.rentangTanggal.split('-')[0].trim(),
+    };
+    setFormData(updatedItem);
+    const updated = rppmList.map(item => item.id === updatedItem.id ? updatedItem : item);
+    onSaveRppmList(updated);
+    setShowTanggalModal(false);
     fireJoyfulConfetti();
   };
 
@@ -111,14 +151,36 @@ export const RppmView: React.FC<RppmViewProps> = ({
     fireJoyfulConfetti();
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = async () => {
+    if (!currentRppm || isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(printContentRef.current, {
+        title: `RPPM_Minggu_${currentRppm.mingguKe}_Kelompok_${currentRppm.kelompok}`,
+        orientation: 'landscape',
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
   };
 
-  if (!currentRppm) {
+  const handleDownloadWord = async () => {
+    if (!currentRppm || isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(printContentRef.current, {
+        title: `RPPM_Minggu_${currentRppm.mingguKe}_Kelompok_${currentRppm.kelompok}`,
+        orientation: 'landscape',
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
+  };
+
+  if (!currentRppm || !formData) {
     return (
       <div className="bg-white p-8 rounded-3xl text-center border border-slate-200">
-        <p className="text-slate-500 mb-4">Belum ada dokumen RPPM.</p>
+        <p className="text-slate-500 mb-4">Belum ada dokumen RPPM untuk Kelas {activeClass}.</p>
         <button
           onClick={handleAddNewRppm}
           className="px-5 py-2.5 rounded-full bg-emerald-600 text-white font-bold text-xs"
@@ -130,10 +192,11 @@ export const RppmView: React.FC<RppmViewProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className={showPrintModal ? 'space-y-6 no-print' : 'space-y-6'}>
       
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-400 to-teal-500 text-white flex items-center justify-center text-2xl shadow-sm shadow-emerald-200">
             📝
@@ -148,7 +211,7 @@ export const RppmView: React.FC<RppmViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {isEditing ? (
             <>
               <button
@@ -168,6 +231,13 @@ export const RppmView: React.FC<RppmViewProps> = ({
           ) : (
             <>
               <button
+                onClick={() => setShowTanggalModal(true)}
+                className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
+              >
+                <Calendar className="w-3.5 h-3.5 text-slate-600" />
+                <span>Edit Tanggal Penetapan</span>
+              </button>
+              <button
                 onClick={handleAddNewRppm}
                 className="px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5 transition-all"
               >
@@ -182,11 +252,11 @@ export const RppmView: React.FC<RppmViewProps> = ({
                 <span>Edit RPPM</span>
               </button>
               <button
-                onClick={handlePrint}
+                onClick={() => setShowPrintModal(true)}
                 className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5 transition-transform hover:scale-105"
               >
                 <Printer className="w-4 h-4" />
-                <span>Cetak 1 Lembar</span>
+                <span>Pratinjau & Cetak RPPM</span>
               </button>
             </>
           )}
@@ -195,18 +265,18 @@ export const RppmView: React.FC<RppmViewProps> = ({
 
       {/* Week Selector Chips */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-print">
-        {rppmList.map((rppm) => (
+        {classRppmList.map((rppm) => (
           <button
             key={rppm.id}
             onClick={() => setSelectedRppmId(rppm.id)}
             className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-2 ${
-              selectedRppmId === rppm.id
+              currentRppm?.id === rppm.id
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
-            <span>Minggu ke-{rppm.mingguKe}: {rppm.subTema}</span>
+            <span>Minggu ke-{rppm.mingguKe} (Kelas {rppm.kelompok}): {rppm.subTema}</span>
           </button>
         ))}
       </div>
@@ -223,7 +293,7 @@ export const RppmView: React.FC<RppmViewProps> = ({
             RENCANA PELAKSANAAN PEMBELAJARAN MINGGUAN (RPPM)
           </h1>
           <p className="text-[11px] text-slate-500 font-medium">
-            Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {currentRppm.semester} • Kelompok {currentRppm.kelompok} (Usia 4-5 Th)
+            Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {currentRppm.semester} • Kelompok {currentRppm.kelompok} (Usia {currentRppm.kelompok === 'A' ? '4-5' : '5-6'} Th) • Guru Kelas: {classTeacherName}
           </p>
         </div>
 
@@ -395,24 +465,202 @@ export const RppmView: React.FC<RppmViewProps> = ({
               Kepala {schoolProfile.namaSekolah}
             </p>
             <p className="font-bold underline text-slate-900">
-              {schoolProfile.namaKepalaSekolah}
+              {principal.nama}
             </p>
-            <p className="text-[10px] text-slate-500">NIP. {schoolProfile.nipKepalaSekolah}</p>
+            <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
           </div>
           <div>
             <p className="text-slate-600 mb-14">
-              {schoolProfile.kota}, {currentRppm.rentangTanggal.split('-')[0]}<br />
+              {schoolProfile.kota}, {currentTanggalPenetapan}<br />
               Guru Kelas {currentRppm.kelompok}
             </p>
             <p className="font-bold underline text-slate-900">
-              {currentRppm.kelompok === 'A' ? 'Siti Nurhaliza, S.Pd' : 'Dewi Anggraeni, S.Pd'}
+              {classTeacherName}
             </p>
-            <p className="text-[10px] text-slate-500">Guru Kelas PAUD Merdeka</p>
+            <p className="text-[10px] text-slate-500">
+              {classTeacher?.nip && classTeacher.nip !== '-' ? `NIP. ${classTeacher.nip}` : 'Guru Kelas PAUD Merdeka'}
+            </p>
           </div>
         </div>
 
       </div>
 
+      <TanggalPenetapanModal
+        isOpen={showTanggalModal}
+        title="Edit Tanggal Penetapan RPPM"
+        initialValue={currentTanggalPenetapan}
+        helperText={`Akan ditampilkan pada pengesahan RPPM Minggu ke-${currentRppm.mingguKe} sebagai: ${schoolProfile.kota}, [Tanggal]`}
+        onClose={() => setShowTanggalModal(false)}
+        onSave={handleSaveTanggalPenetapan}
+      />
+
     </div>
+
+      {/* Print Preview Modal RPPM */}
+      {showPrintModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto print:static print:inset-auto print:bg-white print:p-0 print:block print:overflow-visible">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-slate-200 max-h-[90vh] overflow-y-auto print-container print:max-h-none print:overflow-visible print:my-0">
+            
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 no-print">
+              <div>
+                <h3 className="font-display font-bold text-lg text-slate-800">
+                  Pratinjau & Cetak RPPM (1 Lembar)
+                </h3>
+                <span className="text-xs text-slate-500">
+                  Minggu ke-{currentRppm.mingguKe} • Kelompok {currentRppm.kelompok} • {currentRppm.tema}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadWord}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+                </button>
+                <button
+                  onClick={() => setShowPrintModal(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+
+            <div ref={printContentRef} className="mt-6 space-y-5 font-sans print:mt-0">
+              {/* Header Kop Surat */}
+              <div className="border-b-2 border-slate-800 pb-3 text-center">
+                <h2 className="text-sm font-bold uppercase tracking-widest text-slate-600">
+                  {schoolProfile.namaSekolah}
+                </h2>
+                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase">
+                  RENCANA PELAKSANAAN PEMBELAJARAN MINGGUAN (RPPM)
+                </h1>
+                <p className="text-[11px] text-slate-600 font-medium">
+                  Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {currentRppm.semester} • Kelompok {currentRppm.kelompok} (Usia {currentRppm.kelompok === 'A' ? '4-5' : '5-6'} Th) • Guru Kelas: {classTeacherName}
+                </p>
+              </div>
+
+              {/* Identity Grid */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-amber-50/60 p-4 rounded-2xl border border-amber-200/60 text-xs print-exact-colors">
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Minggu Ke-</span>
+                  <span className="font-extrabold text-slate-800">Minggu {currentRppm.mingguKe} ({currentRppm.rentangTanggal})</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Tema Besar</span>
+                  <span className="font-extrabold text-emerald-800">{currentRppm.tema}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Sub Tema</span>
+                  <span className="font-extrabold text-slate-800">{currentRppm.subTema}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] uppercase font-bold block">Topik / Fokus</span>
+                  <span className="font-extrabold text-orange-700">{currentRppm.topik}</span>
+                </div>
+              </div>
+
+              {/* Tujuan Pembelajaran */}
+              <div>
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-700 mb-2 flex items-center gap-1.5">
+                  <span>🎯</span> Tujuan Pembelajaran Minggu Ini:
+                </h3>
+                <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs space-y-1 text-slate-700">
+                  {formData.tujuanPembelajaran.map((tp, idx) => (
+                    <div key={idx} className="flex items-start gap-2">
+                      <span className="text-emerald-600 font-bold shrink-0">✓</span>
+                      <span>{tp}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Matriks Ragam Main */}
+              <div>
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-700 mb-2 flex items-center gap-1.5">
+                  <span>🗓️</span> Matriks Ragam Main Senin s/d Jumat:
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-5 print:grid-cols-5 gap-2.5 text-xs print-exact-colors">
+                  {[
+                    { day: 'SENIN', items: formData.rencanaSenin, box: 'bg-amber-50/70 border-amber-200', title: 'text-amber-900 border-amber-200', dot: 'text-amber-600' },
+                    { day: 'SELASA', items: formData.rencanaSelasa, box: 'bg-emerald-50/70 border-emerald-200', title: 'text-emerald-900 border-emerald-200', dot: 'text-emerald-600' },
+                    { day: 'RABU', items: formData.rencanaRabu, box: 'bg-sky-50/70 border-sky-200', title: 'text-sky-900 border-sky-200', dot: 'text-sky-600' },
+                    { day: 'KAMIS', items: formData.rencanaKamis, box: 'bg-purple-50/70 border-purple-200', title: 'text-purple-900 border-purple-200', dot: 'text-purple-600' },
+                    { day: 'JUMAT', items: formData.rencanaJumat, box: 'bg-rose-50/70 border-rose-200', title: 'text-rose-900 border-rose-200', dot: 'text-rose-600' },
+                  ].map((col) => (
+                    <div key={col.day} className={`p-3 rounded-2xl border ${col.box}`}>
+                      <div className={`font-display font-bold text-xs border-b pb-1 mb-2 ${col.title}`}>
+                        {col.day}
+                      </div>
+                      <ul className="space-y-1 text-slate-700 text-[11px]">
+                        {col.items.map((act, i) => (
+                          <li key={i} className="flex items-start gap-1">
+                            <span className={`font-bold ${col.dot}`}>•</span>
+                            <span>{act}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Alat & Bahan + Rencana Asesmen */}
+              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="font-bold text-slate-800 block mb-1">📦 Alat, Media & Bahan Ajar Loose Parts:</span>
+                  <p className="text-slate-600 leading-relaxed text-[11px]">
+                    {formData.alatBahan.join(', ')}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="font-bold text-slate-800 block mb-1">⭐ Rencana Teknik Asesmen:</span>
+                  <p className="text-slate-600 leading-relaxed text-[11px]">
+                    {formData.teknikAsesmen.join(', ')}
+                  </p>
+                </div>
+              </div>
+
+              {/* Signatures */}
+              <div className="grid grid-cols-2 text-center text-xs pt-4 border-t border-slate-200 break-inside-avoid">
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    Mengetahui,<br />
+                    Kepala {schoolProfile.namaSekolah}
+                  </p>
+                  <p className="font-bold underline text-slate-900">
+                    {principal.nama}
+                  </p>
+                  <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
+                </div>
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    {schoolProfile.kota}, {currentTanggalPenetapan}<br />
+                    Guru Kelas {currentRppm.kelompok}
+                  </p>
+                  <p className="font-bold underline text-slate-900">
+                    {classTeacherName}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    {classTeacher?.nip && classTeacher.nip !== '-' ? `NIP. ${classTeacher.nip}` : 'Guru Kelas PAUD Merdeka'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </>
   );
 };

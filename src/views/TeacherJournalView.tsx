@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Sparkles, 
   Printer, 
@@ -9,10 +9,13 @@ import {
   Edit3, 
   Camera, 
   FileText,
-  AlertCircle
+  AlertCircle,
+  Download,
+  Loader2
 } from 'lucide-react';
 import { DailyTeacherJournal, ClassType, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
+import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface TeacherJournalViewProps {
   journals: DailyTeacherJournal[];
@@ -31,6 +34,10 @@ export const TeacherJournalView: React.FC<TeacherJournalViewProps> = ({
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [showPrintModal, setShowPrintModal] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   // Form states
   const [tanggal, setTanggal] = useState(new Date().toISOString().split('T')[0]);
@@ -108,15 +115,36 @@ export const TeacherJournalView: React.FC<TeacherJournalViewProps> = ({
     }
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(printContentRef.current, {
+        title: `Jurnal_Harian_Guru_Kelas_${activeClass}`,
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadWord = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(printContentRef.current, {
+        title: `Jurnal_Harian_Guru_Kelas_${activeClass}`,
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className={showPrintModal ? 'space-y-6 no-print' : 'space-y-6'}>
       
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-amber-200/80 shadow-xs">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-amber-200/80 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-400 text-white flex items-center justify-center text-2xl shadow-sm shadow-amber-200">
             📖
@@ -141,11 +169,11 @@ export const TeacherJournalView: React.FC<TeacherJournalViewProps> = ({
           </button>
 
           <button
-            onClick={handlePrint}
+            onClick={() => setShowPrintModal(true)}
             className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5 transition-transform hover:scale-105"
           >
             <Printer className="w-4 h-4" />
-            <span>Cetak Jurnal 1 Bulan</span>
+            <span>Pratinjau & Cetak Jurnal</span>
           </button>
         </div>
       </div>
@@ -396,5 +424,156 @@ export const TeacherJournalView: React.FC<TeacherJournalViewProps> = ({
       )}
 
     </div>
+
+      {/* Print Preview Modal Jurnal Harian Guru */}
+      {showPrintModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto print:static print:inset-auto print:bg-white print:p-0 print:block print:overflow-visible">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 lg:p-8 shadow-2xl my-8 border border-slate-200 max-h-[90vh] overflow-y-auto print-container print:max-h-none print:overflow-visible print:my-0">
+            
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 no-print">
+              <div>
+                <h3 className="font-display font-bold text-lg text-slate-800">
+                  Pratinjau & Cetak Jurnal Harian Guru PAUD
+                </h3>
+                <span className="text-xs text-slate-500">
+                  Kelompok {activeClass} • {classJournals.length} Catatan Jurnal • Tahun Ajaran {schoolProfile.tahunAjaran}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadWord}
+                  disabled={isDownloadingPdf || isDownloadingWord}
+                  className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+                </button>
+                <button
+                  onClick={() => setShowPrintModal(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+
+            <div ref={printContentRef} className="mt-6 space-y-5 font-sans print:mt-0">
+              {/* Kop Surat */}
+              <div className="border-b-2 border-slate-900 pb-3 text-center">
+                <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
+                  {schoolProfile.namaSekolah}
+                </h2>
+                <h1 className="font-display font-extrabold text-lg text-slate-900 uppercase">
+                  JURNAL HARIAN PEMBELAJARAN GURU PAUD
+                </h1>
+                <p className="text-[11px] text-slate-600">
+                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • NPSN: {schoolProfile.npsn}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-700 mt-0.5">
+                  Kelompok {activeClass} • Semester {schoolProfile.semesterAktif} • Tahun Ajaran {schoolProfile.tahunAjaran}
+                </p>
+              </div>
+
+              {classJournals.length > 0 ? (
+                <div className="space-y-4">
+                  {classJournals.map((jrn, idx) => (
+                    <div
+                      key={jrn.id}
+                      className="rounded-2xl p-4 border border-slate-300 text-xs space-y-3 break-inside-avoid"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                        <div className="font-display font-bold text-sm text-slate-900">
+                          #{idx + 1} • Tanggal: {jrn.tanggal}
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          Guru Pamong: <strong>{jrn.guruNama}</strong> • Kelas {jrn.kelompok}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div className="md:col-span-2 space-y-2">
+                          <div>
+                            <span className="font-bold text-slate-800 block mb-0.5">✅ Kegiatan yang Terlaksana:</span>
+                            <p className="text-slate-700 leading-relaxed text-[11px] bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100 print-exact-colors">
+                              {jrn.kegiatanTerlaksana}
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-100 print-exact-colors">
+                              <span className="font-bold text-amber-900 block mb-0.5">⚠️ Kendala / Hambatan:</span>
+                              <p className="text-slate-700 text-[11px]">{jrn.kendalaHambatan || '-'}</p>
+                            </div>
+                            <div className="bg-sky-50/50 p-2.5 rounded-xl border border-sky-100 print-exact-colors">
+                              <span className="font-bold text-sky-900 block mb-0.5">💡 Solusi & Tindak Lanjut:</span>
+                              <p className="text-slate-700 text-[11px]">{jrn.solusiTindakLanjut || '-'}</p>
+                            </div>
+                          </div>
+                          {jrn.catatanSiswaKhusus && (
+                            <div className="bg-purple-50/50 p-2 rounded-xl border border-purple-100 text-[11px] text-purple-900 print-exact-colors">
+                              <strong>Catatan Khusus Murid: </strong> {jrn.catatanSiswaKhusus}
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <span className="font-bold text-slate-700 block mb-1">📸 Dokumentasi:</span>
+                          <div className="h-36 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+                            {jrn.fotoDokumentasi ? (
+                              <img
+                                src={jrn.fotoDokumentasi}
+                                alt="Dokumentasi Kelas"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-[10px] text-slate-400">Tanpa foto</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-8 text-center text-slate-400 italic border border-slate-200 rounded-2xl text-xs">
+                  Belum ada catatan jurnal harian untuk Kelas {activeClass}.
+                </div>
+              )}
+
+              {/* Signatures */}
+              <div className="grid grid-cols-2 text-center text-xs pt-6 border-t border-slate-200 break-inside-avoid">
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    Mengetahui,<br />
+                    Kepala {schoolProfile.namaSekolah}
+                  </p>
+                  <p className="font-bold underline text-slate-900">
+                    {schoolProfile.namaKepalaSekolah}
+                  </p>
+                  <p className="text-[10px] text-slate-500">NIP. {schoolProfile.nipKepalaSekolah}</p>
+                </div>
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    {schoolProfile.kota}, {schoolProfile.tahunAjaran}<br />
+                    Guru Kelas {activeClass}
+                  </p>
+                  <p className="font-bold underline text-slate-900">
+                    {classJournals[0]?.guruNama || (activeClass === 'A' ? 'Siti Nurhaliza, S.Pd' : 'Dewi Anggraeni, S.Pd')}
+                  </p>
+                  <p className="text-[10px] text-slate-500">Guru Kelas PAUD Merdeka</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </>
   );
 };

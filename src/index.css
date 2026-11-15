@@ -24,16 +24,18 @@ h1, h2, h3, h4, .font-display {
   background-opacity: 0.15;
 }
 
-/* Print specific styles for printing official reports, RPPH, and KOSP */
+/* Print specific styles for printing official reports, RPPH, and KOSP across all printers */
 @media print {
   @page {
-    size: A4 portrait;
-    margin: 1.5cm;
+    size: auto;
+    margin: 12mm 14mm;
   }
-  body {
+  html, body {
     background: #ffffff !important;
     color: #111827 !important;
     font-size: 11pt !important;
+    height: auto !important;
+    overflow: visible !important;
   }
   .no-print {
     display: none !important;
@@ -44,10 +46,20 @@ h1, h2, h3, h4, .font-display {
     padding: 0 !important;
     box-shadow: none !important;
     border: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .overflow-x-auto, .overflow-y-auto {
+    overflow: visible !important;
   }
   .page-break {
     page-break-after: always;
     break-after: page;
+  }
+  .print-exact-colors,
+  .print-exact-colors * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
 

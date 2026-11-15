@@ -29,6 +29,8 @@ export interface SchoolProfile {
   tahunAjaran: string;
   semesterAktif: SemesterType;
   kelompokAktif: ClassType;
+  tanggalPenetapanProta?: string;
+  tanggalPenetapanPromes?: string;
 }
 
 export interface KospData {
@@ -36,6 +38,9 @@ export interface KospData {
   misi: string[];
   tujuan: string[];
   karakteristik: string;
+  namaPengawas?: string;
+  nipPengawas?: string;
+  tanggalPenetapan?: string;
   dimensiP5: {
     nama: string;
     deskripsi: string;
@@ -79,6 +84,7 @@ export interface RppmItem {
   mingguKe: number;
   kelompok: ClassType;
   rentangTanggal: string;
+  tanggalPenetapan?: string;
   tema: string;
   subTema: string;
   topik: string;
@@ -110,6 +116,7 @@ export interface RpphItem {
   mingguKe: number;
   hari: string;
   tanggal: string; // YYYY-MM-DD
+  tanggalPenetapan?: string;
   tema: string;
   subTema: string;
   subSubTema: string;

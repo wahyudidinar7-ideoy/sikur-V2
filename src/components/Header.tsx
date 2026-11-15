@@ -47,7 +47,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-amber-200/60 shadow-xs px-4 lg:px-6 py-2.5 transition-all">
+      <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-amber-200/60 shadow-xs px-4 lg:px-6 py-2.5 transition-all">
         <div className="flex items-center justify-between gap-2 lg:gap-4">
           
           {/* Left: Mobile hamburger & School Brand */}
@@ -177,7 +177,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* School Profile Edit Modal */}
       {showSchoolModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-amber-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">

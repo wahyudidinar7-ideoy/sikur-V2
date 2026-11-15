@@ -91,7 +91,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onNavigate('raport')}
               className="px-4 py-2.5 rounded-full bg-sky-600/80 hover:bg-sky-600 text-white font-bold text-xs border border-white/20 transition-all flex items-center gap-1.5"
             >
-              <span>📜 Cetak Raport Narasi</span>
+              <span>📜 Pratinjau & Cetak Raport</span>
             </button>
           </div>
         </div>

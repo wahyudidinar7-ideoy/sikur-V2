@@ -29,11 +29,16 @@ export const initialSchoolProfile: SchoolProfile = {
   nipKepalaSekolah: '19760815 200212 2 003',
   tahunAjaran: '2026/2027',
   semesterAktif: 'Ganjil',
-  kelompokAktif: 'A'
+  kelompokAktif: 'A',
+  tanggalPenetapanProta: '14 Juli 2026',
+  tanggalPenetapanPromes: '14 Juli 2026'
 };
 
 export const initialKospData: KospData = {
   visi: 'Membentuk Generasi Anak Usia Dini yang Beriman, Ceria, Berakhlak Mulia, Mandiri, Kreatif, dan Cinta Tanah Air Berlandaskan Nilai Pancasila.',
+  namaPengawas: 'Dra. Hj. Nurjanah, M.Pd',
+  nipPengawas: '19710314 199803 2 004',
+  tanggalPenetapan: '14 Juli 2026',
   misi: [
     'Menumbuhkan pembiasaan ibadah harian, adab sopan santun, dan rasa syukur sejak dini.',
     'Menciptakan lingkungan belajar yang aman, ramah anak, dan merangsang eksplorasi bermain bermakna.',
@@ -389,6 +394,66 @@ export const initialRppmList: RppmItem[] = [
       'Catatan Anekdot Perilaku Unik',
       'Dokumentasi Foto Hasil Karya Siswa'
     ]
+  },
+  {
+    id: 'rppm-w6-b',
+    semester: 'Ganjil',
+    bulan: 'Oktober 2026',
+    mingguKe: 6,
+    kelompok: 'B',
+    rentangTanggal: '12 - 16 Oktober 2026',
+    tema: 'Binatang Sahabat Kita',
+    subTema: 'Binatang Peliharaan yang Lucu',
+    topik: 'Merawat Kucing & Mengenal Habitatnya',
+    tujuanPembelajaran: [
+      'Menunjukkan rasa syukur dan kasih sayang terhadap binatang ciptaan Tuhan',
+      'Mampu menjelaskan kebutuhan dasar kucing (makan, minum, kandang bersih, kasih sayang)',
+      'Mengembangkan motorik halus melalui menggunting pola simetri dan melipat origami kucing',
+      'Mengenal konsep penjumlahan sederhana 1-10 dengan media ikan mainan',
+      'Mampu berkolaborasi dan berbagi peran saat bermain kelompok di sentra'
+    ],
+    rencanaSenin: [
+      'Diskusi pagi dan bercerita pengalaman merawat hewan peliharaan di rumah',
+      'Merancang maket kandang kucing bertingkat dari balok kayu & loose parts',
+      'Membuat origami wajah kucing dan menuliskan kata "KUCING" secara mandiri',
+      'Menghitung dan menjumlahkan stok ikan makanan kucing (1-10)'
+    ],
+    rencanaSelasa: [
+      'Membaca buku cerita bergambar "Kucing Milo & Sahabatnya" lalu menceritakan ulang',
+      'Mengelompokkan jenis makanan sehat vs tidak sehat untuk kucing peliharaan',
+      'Menjahit pola bentuk ikan pada karton berlubang dengan benang wol',
+      'Eksperimen sains: membandingkan tekstur bulu, sisik ikan, dan kulit buah'
+    ],
+    rencanaRabu: [
+      'Bermain peran klinik dokter hewan lengkap dengan kartu antrean & resep obat',
+      'Menyusun pola AB-AB / ABC dari manik-manik kalung kucing',
+      'Mengukur panjang ekor kucing kertas menggunakan penggaris non-standar (balok unit)',
+      'Melukis siluet kucing dengan teknik usap abur krayon'
+    ],
+    rencanaKamis: [
+      'Senam irama kreatif "Gerak Lincah Kucing & Kelinci" dengan simpai',
+      'Menyusun kalimat sederhana tentang kucing menggunakan kartu suku kata',
+      'Membuat miniatur tempat tidur kucing dari kardus bekas dan kain perca',
+      'Permainan mencari jejak (maze) membantu anak kucing menemukan induknya'
+    ],
+    rencanaJumat: [
+      'Praktik adab menyayangi hewan & membersihkan area kandang mainan',
+      'Membuat kue bentuk ikan dari plastisin/playdough dan mengurutkan ukurannya',
+      'Presentasi karya terbaik masing-masing anak di depan teman kelas',
+      'Refleksi mingguan: menceritakan perasaan dan hal baru yang dipelajari'
+    ],
+    alatBahan: [
+      'Kertas origami, gunting anak, spidol warna, kartu suku kata',
+      'Balok kayu unit sentra rancang bangun & loose parts alami',
+      'Karton pola jahit bentuk ikan & benang wol warna-warni',
+      'Set alat bermain peran dokter hewan & kartu resep',
+      'Krayon, kertas gambar A4, kardus bekas, kain perca'
+    ],
+    teknikAsesmen: [
+      'Ceklis Ketercapaian Tujuan Pembelajaran',
+      'Catatan Anekdot Kemampuan Komunikasi & Kolaborasi',
+      'Dokumentasi Foto & Analisis Hasil Karya'
+    ]
   }
 ];
 
@@ -480,6 +545,94 @@ export const initialRpphList: RpphItem[] = [
       'Dokumentasi Portofolio Foto Hasil Karya'
     ],
     catatanGuru: 'Alhamdulillah seluruh anak antusias, terutama Rayyan yang awalnya pemalu hari ini sangat berani memakai topeng kucing dan bersuara meong.'
+  },
+  {
+    id: 'rpph-1-b',
+    rppmId: 'rppm-w6-b',
+    kelompok: 'B',
+    semester: 'Ganjil',
+    mingguKe: 6,
+    hari: 'Senin',
+    tanggal: '2026-10-12',
+    tema: 'Binatang Sahabat Kita',
+    subTema: 'Binatang Peliharaan yang Lucu',
+    subSubTema: 'Merawat Kucing & Menghitung Kebutuhannya',
+    tujuanPembelajaran: [
+      'Anak membiasakan berdoa sebelum dan sesudah belajar dengan khusyuk (Nilai Agama)',
+      'Anak berani menceritakan pengalaman merawat hewan peliharaan di depan kelas (Jati Diri)',
+      'Anak mampu membaca dan menyusun huruf kata "K-U-C-I-N-G" secara mandiri (Bahasa)',
+      'Anak mampu memecahkan masalah penjumlahan sederhana 1-10 dengan media ikan (Literasi & STEAM)',
+      'Anak terampil melipat kertas origami dan menggunting pola rapi (Motorik)'
+    ],
+    kegiatanPembuka: {
+      salamDanDoa: 'Guru menyambut anak dengan salam 5S, berbaris rapi, membaca doa pembuka belajar dan surat pendek bersama.',
+      sopPenyambutan: 'Memeriksa kerapihan seragam dan kebersihan tangan, menyimpan tas dan bekal di loker kelas secara mandiri.',
+      apersepsiDanLiterasi: 'Guru memperlihatkan buku bergambar "Cara Merawat Kucing Kesayangan", berdiskusi tentang makanan, kebersihan kandang, dan kasih sayang pada hewan.',
+      gerakLaguFisik: 'Permainan motorik kasar melompat melewati rintangan simpai menirukan kelincahan kucing sehat.',
+      waktu: '07.30 - 08.00 (30 Menit)'
+    },
+    kegiatanInti: [
+      {
+        id: 'act-b-1',
+        nama: 'Merancang Maket Kandang & Taman Bermain Kucing',
+        area: 'Main Balok',
+        alatBahan: 'Balok kayu unit lengkap, balok lengkung, loose parts stik es krim, miniatur kucing, papan nama kardus',
+        langkah: 'Anak bekerja berpasangan merancang kandang kucing bertingkat lengkap dengan tempat makan, tempat tidur, dan pagar taman bermain.',
+        tujuanTerkait: 'Melatih kemampuan spasial kompleks, perencanaan, dan kolaborasi kelompok.',
+        teknikAsesmen: 'Ceklis & Dokumentasi Foto Hasil Karya'
+      },
+      {
+        id: 'act-b-2',
+        nama: 'Origami Kucing & Menulis Nama Kucing Kesayangan',
+        area: 'Main Seni & Kreativitas',
+        alatBahan: 'Kertas origami warna, lem kertas, spidol warna, kertas HVS berbingkai, kartu huruf',
+        langkah: 'Anak melipat kertas origami langkah demi langkah membentuk kepala kucing, menempelkannya pada kertas HVS, menggambar kumis, dan menuliskan kata K-U-C-I-N-G.',
+        tujuanTerkait: 'Mengembangkan motorik halus lipatan presisi dan keaksaraan awal mandiri.',
+        teknikAsesmen: 'Hasil Karya & Ceklis Keaksaraan'
+      },
+      {
+        id: 'act-b-3',
+        nama: 'Berhitung Penjumlahan Ikan untuk Kucing Lapar',
+        area: 'Literasi & STEAM',
+        alatBahan: 'Kartu angka 1-10, tanda tambah (+), miniatur ikan warna-warni, mangkuk makan kucing, jepitan',
+        langkah: 'Anak mengambil 2 kartu angka, memindahkan jumlah ikan sesuai masing-masing kartu ke mangkuk besar, lalu menghitung jumlah seluruh ikannya.',
+        tujuanTerkait: 'Melatih konsep penjumlahan konkret (1-10) dan koordinasi jari menggunakan penjepit.',
+        teknikAsesmen: 'Ceklis Capaian Literasi & STEAM'
+      },
+      {
+        id: 'act-b-4',
+        nama: 'Bermain Peran Klinik Dokter Hewan Terpadu',
+        area: 'Main Peran',
+        alatBahan: 'Jas dokter cilik, stetoskop mainan, papan klip pemeriksaan, kartu antrean angka, boneka kucing',
+        langkah: 'Anak berbagi peran sebagai resepsionis pencatat antrean, dokter hewan, dan pemilik kucing yang berkonsultasi tentang kesehatan hewan.',
+        tujuanTerkait: 'Mengasah empati, komunikasi dua arah terstruktur, dan regulasi peran sosial.',
+        teknikAsesmen: 'Catatan Anekdot Interaksi Sosial'
+      }
+    ],
+    istirahatMakan: {
+      sopCuciTangan: 'Antre tertib mencuci tangan 6 langkah memakai sabun sebelum menyentuh makanan.',
+      doaMakanDanBekal: 'Membaca doa sebelum dan sesudah makan, merapikan kotak bekal sendiri, dan membuang sampah pada tempatnya.',
+      mainBebasMotorik: 'Bermain bebas di area outdoor (panjatan tali, ayunan, papan keseimbangan) secara bergantian.',
+      waktu: '09.30 - 10.15 (45 Menit)'
+    },
+    kegiatanPenutup: {
+      recallingDanRefleksi: 'Anak mempresentasikan hasil lipatan origami kucing dan menceritakan cara merawat hewan yang paling disukai.',
+      pesanKebaikanMoral: 'Mengingatkan anak untuk selalu bersikap lembut terhadap semua hewan peliharaan dan menjaga kebersihan setelah bermain.',
+      doaPenutupDanSalam: 'Doa selesai belajar, doa keluar ruangan, salam ceria dan bersalaman tertib sebelum pulang.',
+      infoKegiatanBesok: 'Besok kita akan menjahit pola ikan dan bermain eksperimen sains tekstur bersama di Kelompok B!',
+      waktu: '10.15 - 10.30 (15 Menit)'
+    },
+    mediaSumberBelajar: [
+      'Buku Ensiklopedia Mini Hewan Peliharaan',
+      'Kartu huruf & suku kata bergambar',
+      'Media hitung konkret miniatur ikan & mangkuk angka'
+    ],
+    teknikAsesmen: [
+      'Ceklis Skala Nilai (BB, MB, BSH, BSB)',
+      'Catatan Anekdot Harian Guru',
+      'Dokumentasi Portofolio Foto Hasil Karya'
+    ],
+    catatanGuru: 'Kelompok B sudah sangat mandiri saat berbagi peran di klinik hewan dan antusias menghitung penjumlahan ikan hingga angka 10.'
   }
 ];
 
