@@ -11,10 +11,24 @@ import {
   Image as ImageIcon, 
   AlertCircle,
   Zap,
-  Printer
+  Printer,
+  Download,
+  FileText,
+  Loader2
 } from 'lucide-react';
-import { AssessmentRecord, Student, ClassType, AssessmentRating, RpphItem } from '../types';
+import {
+  AssessmentRecord,
+  Student,
+  ClassType,
+  AssessmentRating,
+  RpphItem,
+  SchoolProfile,
+  Teacher
+} from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
+import { initialSchoolProfile } from '../data/initialData';
+import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
+import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface AssessmentViewProps {
   students: Student[];
@@ -22,6 +36,8 @@ interface AssessmentViewProps {
   rpphList: RpphItem[];
   activeClass: ClassType;
   selectedStudentId?: string;
+  schoolProfile?: SchoolProfile;
+  teachers?: Teacher[];
   onSaveAssessment: (record: AssessmentRecord) => void;
   onBatchSaveAssessments: (records: AssessmentRecord[]) => void;
 }
@@ -32,6 +48,8 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   rpphList,
   activeClass,
   selectedStudentId,
+  schoolProfile = initialSchoolProfile,
+  teachers = [],
   onSaveAssessment,
   onBatchSaveAssessments
 }) => {
@@ -45,6 +63,14 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
 
   // Mode: 'single' (detail 1 anak) vs 'quick' (asesmen cepat 1 kelas)
   const [viewMode, setViewMode] = useState<'single' | 'quick'>('single');
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const singleExportRef = React.useRef<HTMLDivElement>(null);
+  const classExportRef = React.useRef<HTMLDivElement>(null);
+
+  const principal = getPrincipalInfo(teachers, schoolProfile);
+  const classTeacher = getClassTeacher(teachers, activeClass);
+  const classTeacherName = getClassTeacherName(teachers, activeClass);
 
   // Form state for single student
   const [tanggal, setTanggal] = useState<string>(new Date().toISOString().split('T')[0]);
@@ -191,6 +217,58 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
     onBatchSaveAssessments(newRecords);
     fireJoyfulConfetti();
     alert(`Berhasil menyimpan asesmen cepat untuk seluruh siswa Kelas ${activeClass}! 🎉`);
+  };
+
+  const handleDownloadSinglePdf = async () => {
+    if (!activeStudent || isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(singleExportRef.current, {
+        title: `Asesmen_Anak_${activeStudent.namaLengkap}_${tanggal}`,
+        orientation: 'portrait',
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadSingleWord = async () => {
+    if (!activeStudent || isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(singleExportRef.current, {
+        title: `Asesmen_Anak_${activeStudent.namaLengkap}_${tanggal}`,
+        orientation: 'portrait',
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
+  };
+
+  const handleDownloadClassPdf = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingPdf(true);
+    try {
+      await downloadElementAsPdf(classExportRef.current, {
+        title: `Asesmen_1_Kelas_${activeClass}_${tanggal}`,
+        orientation: 'landscape',
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadClassWord = async () => {
+    if (isDownloadingPdf || isDownloadingWord) return;
+    setIsDownloadingWord(true);
+    try {
+      await downloadElementAsWord(classExportRef.current, {
+        title: `Asesmen_1_Kelas_${activeClass}_${tanggal}`,
+        orientation: 'landscape',
+      });
+    } finally {
+      setIsDownloadingWord(false);
+    }
   };
 
   const RATING_DESCRIPTIONS = {
@@ -547,12 +625,38 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
                 </div>
               </div>
 
-              {/* Save Button */}
-              <div className="pt-4 border-t border-slate-100 flex justify-end">
+              {/* Save & Export Buttons */}
+              <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadSinglePdf}
+                  disabled={isDownloadingPdf || isDownloadingWord || !activeStudent}
+                  className="px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-all"
+                >
+                  {isDownloadingPdf ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadSingleWord}
+                  disabled={isDownloadingPdf || isDownloadingWord || !activeStudent}
+                  className="px-4 py-2.5 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-all"
+                >
+                  {isDownloadingWord ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <FileText className="w-4 h-4" />
+                  )}
+                  <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleSaveSingle}
-                  className="px-6 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-2 transition-transform hover:scale-105"
+                  className="px-6 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-200 flex items-center gap-2 transition-transform hover:scale-105"
                 >
                   <Check className="w-4 h-4" />
                   <span>Simpan Asesmen {activeStudent?.namaPanggilan} 🎉</span>
@@ -582,13 +686,42 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
               </p>
             </div>
 
-            <button
-              onClick={handleSaveQuickClass}
-              className="px-6 py-2.5 rounded-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shadow-md flex items-center gap-2 transition-transform hover:scale-105 shrink-0"
-            >
-              <Check className="w-4 h-4" />
-              <span>Simpan Asesmen Cepat 1 Kelas 🎉</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={handleDownloadClassPdf}
+                disabled={isDownloadingPdf || isDownloadingWord}
+                className="px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-all"
+              >
+                {isDownloadingPdf ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                <span>{isDownloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadClassWord}
+                disabled={isDownloadingPdf || isDownloadingWord}
+                className="px-4 py-2.5 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-all"
+              >
+                {isDownloadingWord ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileText className="w-4 h-4" />
+                )}
+                <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveQuickClass}
+                className="px-6 py-2.5 rounded-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shadow-md flex items-center gap-2 transition-transform hover:scale-105"
+              >
+                <Check className="w-4 h-4" />
+                <span>Simpan Asesmen Cepat 1 Kelas 🎉</span>
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -679,6 +812,318 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* HIDDEN PRINTABLE EXPORT SHEET 1: SINGLE CHILD ASSESSMENT */}
+      <div
+        aria-hidden="true"
+        className="fixed -left-[99999px] top-0 pointer-events-none opacity-0 no-print"
+        style={{ width: '794px' }}
+      >
+        <div ref={singleExportRef} className="bg-white p-6 space-y-5 font-sans text-slate-900 text-xs">
+          {/* Kop Surat Resmi */}
+          <div className="border-b-2 border-slate-900 pb-3 text-center">
+            <p className="text-[11px] uppercase tracking-widest font-bold text-slate-600">
+              Pemerintah {schoolProfile.kota}
+            </p>
+            <p className="text-[11px] uppercase tracking-wider font-bold text-slate-700 mt-0.5">
+              Dinas Pendidikan Pemuda dan Olahraga Kabupaten Pangandaran
+            </p>
+            <h2 className="font-display font-extrabold text-lg text-slate-900 uppercase mt-0.5">
+              {schoolProfile.namaSekolah}
+            </h2>
+            <p className="text-[11px] text-slate-600">
+              {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp:{' '}
+              {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
+            </p>
+          </div>
+
+          <div className="text-center">
+            <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
+              ASESMEN &amp; PENILAIAN AUTENTIK PESERTA DIDIK
+            </h1>
+            <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
+              Kurikulum Merdeka PAUD • Tahun Ajaran {schoolProfile.tahunAjaran} • Semester{' '}
+              {schoolProfile.semesterAktif}
+            </p>
+          </div>
+
+          {activeStudent && (
+            <>
+              {/* Identitas Anak */}
+              <div className="flex items-center gap-4 bg-sky-50/70 p-4 rounded-2xl border border-sky-200 break-inside-avoid">
+                <img
+                  src={activeStudent.fotoUrl}
+                  alt={activeStudent.namaLengkap}
+                  className="w-16 h-20 rounded-xl object-cover bg-white border border-slate-300 shrink-0"
+                />
+                <div className="flex-1 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                      Nama Lengkap Anak
+                    </span>
+                    <span className="font-extrabold text-slate-900">
+                      {activeStudent.namaLengkap} ({activeStudent.namaPanggilan})
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                      NISN / Kelompok
+                    </span>
+                    <span className="font-bold text-slate-800">
+                      {activeStudent.nisn || '-'} / Kelompok {activeStudent.kelompok}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                      Tanggal Penilaian
+                    </span>
+                    <span className="font-bold text-slate-800">{tanggal}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                      Kegiatan Main yang Diamati
+                    </span>
+                    <span className="font-bold text-sky-900">{kegiatanNama || '-'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* A. Skala Capaian Perkembangan 6 Aspek PAUD */}
+              <div className="break-inside-avoid">
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-800 mb-2">
+                  A. Ceklis Skala Capaian Perkembangan 6 Aspek PAUD
+                </h3>
+                <table className="w-full border-collapse border border-slate-300 text-xs">
+                  <thead className="bg-slate-100 text-slate-900 font-bold">
+                    <tr>
+                      <th className="py-2 px-2.5 border border-slate-300 text-left w-56">
+                        Aspek Perkembangan
+                      </th>
+                      <th className="py-2 px-2.5 border border-slate-300 text-left">
+                        Indikator Pengamatan
+                      </th>
+                      <th className="py-2 px-2.5 border border-slate-300 text-center w-44">
+                        Capaian Perkembangan
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ASPEK_LIST.map((asp) => {
+                      const val = ratings[asp.key];
+                      const meta = RATING_DESCRIPTIONS[val];
+                      return (
+                        <tr key={asp.key}>
+                          <td className="py-2 px-2.5 border border-slate-300 font-bold text-slate-800">
+                            {asp.label}
+                          </td>
+                          <td className="py-2 px-2.5 border border-slate-300 text-slate-600">
+                            {asp.desc}
+                          </td>
+                          <td className="py-2 px-2.5 border border-slate-300 text-center font-bold text-slate-900">
+                            {meta.label} ({meta.title})
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* B. Catatan Anekdot */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-300 break-inside-avoid space-y-1">
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-800">
+                  B. Catatan Anekdot Harian (Perilaku Unik &amp; Otentik)
+                </h3>
+                <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                  {catatanAnekdot ||
+                    `Saat kegiatan ${kegiatanNama}, ${activeStudent.namaPanggilan} mengikuti kegiatan dengan antusias dan gembira.`}
+                </p>
+              </div>
+
+              {/* C. Hasil Karya */}
+              <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 break-inside-avoid space-y-2">
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-800">
+                  C. Dokumentasi &amp; Analisis Hasil Karya Anak
+                </h3>
+                {namaKarya || fotoKarya || deskripsiKarya || analisisCapaian ? (
+                  <div className="flex items-start gap-4">
+                    {fotoKarya && (
+                      <img
+                        src={fotoKarya}
+                        alt={namaKarya || 'Hasil Karya'}
+                        className="w-32 h-24 rounded-xl object-cover border border-slate-300 bg-white shrink-0"
+                      />
+                    )}
+                    <div className="space-y-1 text-xs flex-1">
+                      <p>
+                        <strong>Nama Karya:</strong> {namaKarya || '-'}
+                      </p>
+                      <p>
+                        <strong>Deskripsi Karya:</strong> {deskripsiKarya || '-'}
+                      </p>
+                      <p>
+                        <strong>Analisis Capaian Guru:</strong> {analisisCapaian || '-'}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 italic">
+                    Tidak ada dokumentasi foto hasil karya pada penilaian tanggal ini.
+                  </p>
+                )}
+              </div>
+
+              {/* Tanda Tangan */}
+              <div className="pt-6 border-t border-slate-300 grid grid-cols-2 text-center text-xs break-inside-avoid">
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    Mengetahui,
+                    <br />
+                    Kepala {schoolProfile.namaSekolah}
+                  </p>
+                  <p className="font-bold underline text-slate-900">{principal.nama}</p>
+                  <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
+                </div>
+                <div>
+                  <p className="text-slate-600 mb-14">
+                    {schoolProfile.kota}, {tanggal}
+                    <br />
+                    Guru Kelas {activeClass}
+                  </p>
+                  <p className="font-bold underline text-slate-900">{classTeacherName}</p>
+                  <p className="text-[10px] text-slate-500">
+                    {classTeacher?.nip && classTeacher.nip !== '-'
+                      ? `NIP. ${classTeacher.nip}`
+                      : 'Guru Kelas PAUD'}
+                  </p>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* HIDDEN PRINTABLE EXPORT SHEET 2: FULL CLASS QUICK ASSESSMENT */}
+      <div
+        aria-hidden="true"
+        className="fixed -left-[99999px] top-0 pointer-events-none opacity-0 no-print"
+        style={{ width: '1123px' }}
+      >
+        <div ref={classExportRef} className="bg-white p-6 space-y-5 font-sans text-slate-900 text-xs">
+          {/* Kop Surat Resmi */}
+          <div className="border-b-2 border-slate-900 pb-3 text-center">
+            <p className="text-[11px] uppercase tracking-widest font-bold text-slate-600">
+              Pemerintah {schoolProfile.kota}
+            </p>
+            <p className="text-[11px] uppercase tracking-wider font-bold text-slate-700 mt-0.5">
+              Dinas Pendidikan Pemuda dan Olahraga Kabupaten Pangandaran
+            </p>
+            <h2 className="font-display font-extrabold text-lg text-slate-900 uppercase mt-0.5">
+              {schoolProfile.namaSekolah}
+            </h2>
+            <p className="text-[11px] text-slate-600">
+              {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp:{' '}
+              {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
+            </p>
+          </div>
+
+          <div className="text-center">
+            <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
+              REKAPITULASI ASESMEN &amp; PENILAIAN AUTENTIK ANAK (1 KELAS)
+            </h1>
+            <p className="text-[11px] text-slate-700 font-semibold mt-1">
+              Kelompok {activeClass} • Tanggal: {tanggal} • Tahun Ajaran {schoolProfile.tahunAjaran} •
+              Semester {schoolProfile.semesterAktif}
+            </p>
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              Kegiatan Main: <strong>{kegiatanNama || '-'}</strong>
+            </p>
+          </div>
+
+          <table className="w-full border-collapse border border-slate-300 text-[11px]">
+            <thead className="bg-amber-50 text-slate-900 font-bold uppercase">
+              <tr>
+                <th className="py-2 px-2 border border-slate-300 text-center w-9">No</th>
+                <th className="py-2 px-2.5 border border-slate-300 text-left w-52">
+                  Nama Lengkap Peserta Didik
+                </th>
+                <th className="py-2 px-2 border border-slate-300 text-center w-24">NISN</th>
+                <th className="py-2 px-2 border border-slate-300 text-center">1. Agama &amp; Moral</th>
+                <th className="py-2 px-2 border border-slate-300 text-center">2. Jati Diri</th>
+                <th className="py-2 px-2 border border-slate-300 text-center">3. Literasi &amp; STEAM</th>
+                <th className="py-2 px-2 border border-slate-300 text-center">4. Motorik</th>
+                <th className="py-2 px-2 border border-slate-300 text-center">5. Sosial Emosional</th>
+                <th className="py-2 px-2 border border-slate-300 text-center">6. Bahasa</th>
+              </tr>
+            </thead>
+            <tbody>
+              {classStudents.map((child, idx) => {
+                const currentRates = quickRatings[child.id] || {
+                  agamaBudiPekerti: 'BSH',
+                  jatiDiri: 'BSH',
+                  literasiSteam: 'BSH',
+                  motorik: 'BSH',
+                  sosialEmosional: 'BSH',
+                  bahasa: 'BSH',
+                };
+                return (
+                  <tr key={child.id}>
+                    <td className="py-2 px-2 border border-slate-300 text-center font-bold">
+                      {idx + 1}
+                    </td>
+                    <td className="py-2 px-2.5 border border-slate-300">
+                      <span className="font-bold text-slate-900 block">{child.namaLengkap}</span>
+                      <span className="text-[10px] text-slate-500">({child.namaPanggilan})</span>
+                    </td>
+                    <td className="py-2 px-2 border border-slate-300 text-center font-mono">
+                      {child.nisn || '-'}
+                    </td>
+                    {ASPEK_LIST.map((asp) => (
+                      <td
+                        key={asp.key}
+                        className="py-2 px-2 border border-slate-300 text-center font-extrabold text-slate-900"
+                      >
+                        {currentRates[asp.key]}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          <div className="text-[10px] text-slate-600 font-semibold">
+            Keterangan Capaian: BB = Belum Berkembang • MB = Mulai Berkembang • BSH = Berkembang
+            Sesuai Harapan • BSB = Berkembang Sangat Baik
+          </div>
+
+          {/* Tanda Tangan */}
+          <div className="pt-6 border-t border-slate-300 grid grid-cols-2 text-center text-xs break-inside-avoid">
+            <div>
+              <p className="text-slate-600 mb-14">
+                Mengetahui,
+                <br />
+                Kepala {schoolProfile.namaSekolah}
+              </p>
+              <p className="font-bold underline text-slate-900">{principal.nama}</p>
+              <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
+            </div>
+            <div>
+              <p className="text-slate-600 mb-14">
+                {schoolProfile.kota}, {tanggal}
+                <br />
+                Guru Kelas {activeClass}
+              </p>
+              <p className="font-bold underline text-slate-900">{classTeacherName}</p>
+              <p className="text-[10px] text-slate-500">
+                {classTeacher?.nip && classTeacher.nip !== '-'
+                  ? `NIP. ${classTeacher.nip}`
+                  : 'Guru Kelas PAUD'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
 
     </div>
   );

@@ -11,7 +11,8 @@ import {
   Teacher, 
   AssessmentRecord, 
   RaportNarrative, 
-  DailyTeacherJournal 
+  DailyTeacherJournal,
+  StudentIndukRecord
 } from './types';
 import { StorageService } from './utils/storage';
 import { Header } from './components/Header';
@@ -26,6 +27,7 @@ import { AssessmentView } from './views/AssessmentView';
 import { RaportView } from './views/RaportView';
 import { StudentsTeachersView } from './views/StudentsTeachersView';
 import { TeacherJournalView } from './views/TeacherJournalView';
+import { BukuIndukView } from './views/BukuIndukView';
 import { fireJoyfulConfetti } from './utils/confetti';
 import { getClassTeacherName, getPrincipalInfo } from './utils/teacherSync';
 import { initialRppmList, initialRpphList } from './data/initialData';
@@ -44,6 +46,7 @@ export default function App() {
   const [assessments, setAssessments] = useState<AssessmentRecord[]>(() => StorageService.getAssessments());
   const [raportList, setRaportList] = useState<RaportNarrative[]>(() => StorageService.getRaportList());
   const [journals, setJournals] = useState<DailyTeacherJournal[]>(() => StorageService.getJournals());
+  const [bukuIndukList, setBukuIndukList] = useState<StudentIndukRecord[]>(() => StorageService.getBukuIndukList());
 
   // Navigation & UI State
   const [activeTab, setActiveTab] = useState<ActiveTabType>('dashboard');
@@ -156,6 +159,13 @@ export default function App() {
     showToast('Tanggal Penetapan Data Terpadu Siswa & Tenaga Pendidik Berhasil Disimpan 🎉');
   };
 
+  const handleSaveTanggalPenetapanBukuInduk = (tanggal: string) => {
+    const updated = { ...schoolProfile, tanggalPenetapanBukuInduk: tanggal };
+    setSchoolProfile(updated);
+    StorageService.saveSchoolProfile(updated);
+    showToast('Tanggal Penetapan Buku Induk Siswa Berhasil Disimpan 🎉');
+  };
+
   const handleSaveRppm = (list: RppmItem[]) => {
     setRppmList(list);
     StorageService.saveRppmList(list);
@@ -247,6 +257,12 @@ export default function App() {
     showToast('Jurnal Harian Guru Berhasil Disimpan 🎉');
   };
 
+  const handleSaveBukuIndukList = (list: StudentIndukRecord[]) => {
+    setBukuIndukList(list);
+    StorageService.saveBukuIndukList(list);
+    showToast('Data Buku Induk Siswa Berhasil Disimpan 🎉');
+  };
+
   // Reset to sample data
   const handleResetData = () => {
     if (confirm('Apakah Anda yakin ingin mengisi ulang semua data contoh (PROTA, PROMES, RPPM, RPPH, 10 Siswa, Asesmen & Raport)?')) {
@@ -263,6 +279,7 @@ export default function App() {
       setAssessments(StorageService.getAssessments());
       setRaportList(StorageService.getRaportList());
       setJournals(StorageService.getJournals());
+      setBukuIndukList(StorageService.getBukuIndukList());
       fireJoyfulConfetti();
       showToast('Data Contoh Berhasil Dipulihkan 🎉');
     }
@@ -307,6 +324,7 @@ export default function App() {
         setAssessments(StorageService.getAssessments());
         setRaportList(StorageService.getRaportList());
         setJournals(StorageService.getJournals());
+        setBukuIndukList(StorageService.getBukuIndukList());
         fireJoyfulConfetti();
         showToast('Data Cadangan Berhasil Dipulihkan 🎉');
       } else {
@@ -454,6 +472,8 @@ export default function App() {
                 rpphList={rpphList}
                 activeClass={activeClass}
                 selectedStudentId={targetStudentIdForAssessment}
+                schoolProfile={schoolProfile}
+                teachers={teachers}
                 onSaveAssessment={handleSaveAssessment}
                 onBatchSaveAssessments={handleBatchSaveAssessments}
               />
@@ -491,6 +511,21 @@ export default function App() {
                 schoolProfile={schoolProfile}
                 activeClass={activeClass}
                 onSaveJournals={handleSaveJournals}
+              />
+            )}
+
+            {activeTab === 'buku-induk' && (
+              <BukuIndukView
+                students={students}
+                teachers={teachers}
+                schoolProfile={schoolProfile}
+                assessments={assessments}
+                raportList={raportList}
+                bukuIndukList={bukuIndukList}
+                activeClass={activeClass}
+                onSaveStudents={handleSaveStudents}
+                onSaveBukuIndukList={handleSaveBukuIndukList}
+                onSaveTanggalPenetapan={handleSaveTanggalPenetapanBukuInduk}
               />
             )}
           </main>

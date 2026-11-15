@@ -32,6 +32,7 @@ export interface SchoolProfile {
   tanggalPenetapanProta?: string;
   tanggalPenetapanPromes?: string;
   tanggalPenetapanSiswaGuru?: string;
+  tanggalPenetapanBukuInduk?: string;
 }
 
 export interface KospData {
@@ -258,4 +259,28 @@ export interface DailyTeacherJournal {
   solusiTindakLanjut: string;
   catatanSiswaKhusus: string;
   fotoDokumentasi?: string;
+}
+
+export interface StudentIndukRecord {
+  studentId: string;
+  nomorIndukSekolah: string;
+  agama: string;
+  kewarganegaraan: string;
+  anakKe: string;
+  jumlahSaudara: string;
+  bahasaSehariHari: string;
+  pendidikanAyah: string;
+  pendidikanIbu: string;
+  namaWali: string;
+  tanggalDiterima: string;
+  kelompokAwal: ClassType;
+  asalMasuk: string;
+  riwayatKelompok: string;
+  golonganDarah: string;
+  riwayatKesehatan: string;
+  statusAkhir: 'Aktif Mengikuti Pembelajaran' | 'Lulus / Tamat Belajar (STTB)' | 'Pindah Sekolah' | 'Keluar';
+  tanggalKeluarAtauLulus: string;
+  nomorSttb: string;
+  alasanKeluarAtauMelanjutkan: string;
+  catatanPerkembanganAkhir: string;
 }

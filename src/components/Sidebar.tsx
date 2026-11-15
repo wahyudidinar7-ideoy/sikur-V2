@@ -25,6 +25,7 @@ export type ActiveTabType =
   | 'asesmen'
   | 'raport'
   | 'siswa-guru'
+  | 'buku-induk'
   | 'jurnal';
 
 interface SidebarProps {
@@ -77,6 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     { id: 'raport', label: 'Laporan Perkembangan / Raport', icon: '📜' },
     { id: 'siswa-guru', label: 'Data Siswa & Guru', icon: '🎒' },
+    { id: 'buku-induk', label: 'Buku Induk Siswa', icon: '📚' },
     { id: 'jurnal', label: 'Jurnal Harian Guru', icon: '📖' },
   ];
 

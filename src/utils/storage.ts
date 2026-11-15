@@ -10,7 +10,8 @@ import {
   Teacher,
   AssessmentRecord,
   RaportNarrative,
-  DailyTeacherJournal
+  DailyTeacherJournal,
+  StudentIndukRecord
 } from '../types';
 import {
   initialSchoolProfile,
@@ -39,7 +40,8 @@ const STORAGE_KEYS = {
   TEACHERS: 'tk_ceria_teachers',
   ASSESSMENTS: 'tk_ceria_assessments',
   RAPORT: 'tk_ceria_raport',
-  JOURNALS: 'tk_ceria_journals'
+  JOURNALS: 'tk_ceria_journals',
+  BUKU_INDUK: 'tk_ceria_buku_induk'
 };
 
 function getItem<T>(key: string, defaultValue: T): T {
@@ -146,6 +148,13 @@ export const StorageService = {
     setItem(STORAGE_KEYS.JOURNALS, data);
   },
 
+  getBukuIndukList(): StudentIndukRecord[] {
+    return getItem<StudentIndukRecord[]>(STORAGE_KEYS.BUKU_INDUK, []);
+  },
+  saveBukuIndukList(data: StudentIndukRecord[]): void {
+    setItem(STORAGE_KEYS.BUKU_INDUK, data);
+  },
+
   resetAllToDefault(): void {
     setItem(STORAGE_KEYS.SCHOOL, initialSchoolProfile);
     setItem(STORAGE_KEYS.KOSP, initialKospData);
@@ -159,6 +168,7 @@ export const StorageService = {
     setItem(STORAGE_KEYS.ASSESSMENTS, initialAssessments);
     setItem(STORAGE_KEYS.RAPORT, initialRaportList);
     setItem(STORAGE_KEYS.JOURNALS, initialJournals);
+    setItem(STORAGE_KEYS.BUKU_INDUK, []);
   },
 
   clearAllData(): void {
@@ -180,7 +190,8 @@ export const StorageService = {
       teachers: this.getTeachers(),
       assessments: this.getAssessments(),
       raport: this.getRaportList(),
-      journals: this.getJournals()
+      journals: this.getJournals(),
+      bukuInduk: this.getBukuIndukList()
     };
     return JSON.stringify(fullBackup, null, 2);
   },
@@ -200,6 +211,7 @@ export const StorageService = {
       if (data.assessments) this.saveAssessments(data.assessments);
       if (data.raport) this.saveRaportList(data.raport);
       if (data.journals) this.saveJournals(data.journals);
+      if (data.bukuInduk) this.saveBukuIndukList(data.bukuInduk);
       return true;
     } catch (e) {
       console.error('Failed to parse backup JSON', e);
