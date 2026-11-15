@@ -322,6 +322,46 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const handleTeacherPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Mohon pilih file gambar (JPG, PNG, WEBP).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 360;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          setTeacherFoto(canvas.toDataURL('image/jpeg', 0.85));
+        } else {
+          setTeacherFoto(result);
+        }
+      };
+      img.onerror = () => setTeacherFoto(result);
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleOpenAddTeacher = () => {
     setEditingTeacher(null);
     setTeacherNama('');
@@ -984,40 +1024,60 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  URL Foto / Avatar Pendidik
+              <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 space-y-2.5">
+                <label className="block font-bold text-emerald-950">
+                  Foto / Avatar Pendidik
                 </label>
-                <input
-                  type="text"
-                  placeholder="https://..."
-                  value={teacherFoto}
-                  onChange={(e) => setTeacherFoto(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
-                />
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[10px] text-slate-400 font-semibold">Avatar Cepat:</span>
-                  <button
-                    type="button"
-                    onClick={() => setTeacherFoto(`https://api.dicebear.com/7.x/avataaars/svg?seed=Hijab${Date.now()}&hair=hijab`)}
-                    className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold"
-                  >
-                    🧕 Hijab
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTeacherFoto(`https://api.dicebear.com/7.x/avataaars/svg?seed=GuruWanita${Date.now()}`)}
-                    className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold"
-                  >
-                    👩 Wanita
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTeacherFoto(`https://api.dicebear.com/7.x/avataaars/svg?seed=GuruPria${Date.now()}`)}
-                    className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold"
-                  >
-                    👨 Pria
-                  </button>
+                <div className="flex items-start gap-3.5">
+                  <div className="w-20 h-20 rounded-2xl border-2 border-emerald-300 bg-white overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
+                    {teacherFoto ? (
+                      <img
+                        src={teacherFoto}
+                        alt={teacherNama || 'Foto Pendidik'}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User className="w-8 h-8 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2 min-w-0">
+                    <div>
+                      <label className="cursor-pointer px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload Foto</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleTeacherPhotoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] text-slate-500 font-semibold">Avatar Pendidik:</span>
+                      <button
+                        type="button"
+                        onClick={() => setTeacherFoto(`https://api.dicebear.com/7.x/avataaars/svg?seed=Hijab${Date.now()}&hair=hijab`)}
+                        className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-[10px] font-semibold"
+                      >
+                        🧕 Hijab
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTeacherFoto(`https://api.dicebear.com/7.x/avataaars/svg?seed=GuruWanita${Date.now()}`)}
+                        className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-[10px] font-semibold"
+                      >
+                        👩 Wanita
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTeacherFoto(`https://api.dicebear.com/7.x/avataaars/svg?seed=GuruPria${Date.now()}`)}
+                        className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-[10px] font-semibold"
+                      >
+                        👨 Pria
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1403,6 +1463,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                 const roleStyles =
                   teacher.jabatan === 'Kepala Sekolah'
                     ? {
+                        headerBg: 'bg-amber-600',
                         headerGradient: 'from-amber-500 via-orange-500 to-rose-500',
                         badge: 'bg-amber-100 text-amber-900 border-amber-300',
                         ring: 'border-amber-300',
@@ -1411,6 +1472,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                       }
                     : teacher.jabatan === 'Guru Kelas A'
                     ? {
+                        headerBg: 'bg-emerald-600',
                         headerGradient: 'from-emerald-500 via-teal-500 to-cyan-500',
                         badge: 'bg-emerald-100 text-emerald-900 border-emerald-300',
                         ring: 'border-emerald-300',
@@ -1419,6 +1481,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                       }
                     : teacher.jabatan === 'Guru Kelas B'
                     ? {
+                        headerBg: 'bg-sky-600',
                         headerGradient: 'from-sky-500 via-blue-500 to-indigo-500',
                         badge: 'bg-sky-100 text-sky-900 border-sky-300',
                         ring: 'border-sky-300',
@@ -1426,6 +1489,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                         emoji: '🚀',
                       }
                     : {
+                        headerBg: 'bg-rose-600',
                         headerGradient: 'from-pink-500 via-rose-400 to-purple-500',
                         badge: 'bg-pink-100 text-pink-900 border-pink-300',
                         ring: 'border-pink-300',
@@ -1441,7 +1505,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                     <div className="w-[252px] rounded-2xl overflow-hidden border border-slate-200 shadow-md bg-white flex flex-col">
                       
                       {/* Lanyard Header Banner */}
-                      <div className={`relative bg-gradient-to-br ${roleStyles.headerGradient} text-white pt-3 pb-12 px-4 text-center overflow-hidden`}>
+                      <div className={`relative ${roleStyles.headerBg} bg-gradient-to-br ${roleStyles.headerGradient} text-white pt-3 pb-12 px-3.5 text-center overflow-hidden`}>
                         {/* Decorative circles */}
                         <div className="w-20 h-20 rounded-full bg-white/15 absolute -top-6 -left-6" />
                         <div className="w-16 h-16 rounded-full bg-white/15 absolute -bottom-4 -right-4" />
@@ -1450,18 +1514,20 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                         <div className="w-11 h-2.5 rounded-full bg-white/95 border border-slate-200 mx-auto mb-2.5 shadow-inner relative z-10" />
 
                         <div className="relative z-10">
-                          <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-widest opacity-95">
-                            <span>🌈</span>
-                            <span>{schoolProfile.namaSekolah}</span>
+                          <div className="text-[11px] font-extrabold uppercase tracking-wide leading-[1.35] text-white mb-1.5 drop-shadow-xs">
+                            🌈 {schoolProfile.namaSekolah}
                           </div>
-                          <p className="text-[9px] text-white/85 font-semibold mt-0.5">
+                          <div
+                            data-word-badge="true"
+                            className="inline-block px-2.5 py-0.5 rounded-md bg-black/25 border border-white/30 text-[9px] font-bold tracking-normal leading-[1.3] text-white whitespace-nowrap"
+                          >
                             NPSN: {schoolProfile.npsn} • {schoolProfile.kota}
-                          </p>
+                          </div>
                         </div>
                       </div>
 
                       {/* Portrait Avatar */}
-                      <div className="-mt-10 relative z-10 flex justify-center">
+                      <div className="-mt-9 relative z-10 flex justify-center">
                         <div className={`p-1 rounded-full bg-white shadow-md border-2 ${roleStyles.ring}`}>
                           <img
                             src={teacher.fotoUrl}
@@ -1472,39 +1538,43 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                       </div>
 
                       {/* Teacher Details */}
-                      <div className="px-4 pt-2.5 pb-3 text-center space-y-2.5 flex-1">
-                        <div>
-                          <h4 className="font-display font-extrabold text-sm text-slate-900 leading-tight">
+                      <div className="px-3.5 pt-2.5 pb-3 text-center flex-1">
+                        <div className="mb-2.5">
+                          <h4 className="font-display font-extrabold text-[13.5px] text-slate-900 leading-[1.35] mb-2">
                             {teacher.nama}
                           </h4>
-                          <span className={`inline-flex items-center gap-1 mt-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${roleStyles.badge}`}>
-                            <span>{roleStyles.emoji}</span>
-                            <span>{teacher.jabatan}</span>
-                          </span>
+                          <div className="flex justify-center">
+                            <div
+                              data-word-badge="true"
+                              className={`inline-block px-3 py-1 rounded-lg border text-[10px] font-extrabold uppercase tracking-normal leading-[1.3] whitespace-nowrap ${roleStyles.badge}`}
+                            >
+                              {roleStyles.emoji} {teacher.jabatan}
+                            </div>
+                          </div>
                         </div>
 
-                        <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100 text-[10px] text-left space-y-1">
-                          <div className="flex justify-between gap-2">
-                            <span className="text-slate-400 font-semibold shrink-0">NIP / NUPTK</span>
-                            <span className="font-bold text-slate-700 text-right truncate">{teacher.nip}</span>
+                        <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200 text-[10px] text-left leading-[1.35] mb-2.5">
+                          <div className="flex justify-between items-start gap-2 mb-1.5">
+                            <span className="text-slate-600 font-semibold shrink-0">NIP / NUPTK</span>
+                            <span className="font-bold text-slate-900 text-right break-words min-w-0">{teacher.nip}</span>
                           </div>
-                          <div className="flex justify-between gap-2">
-                            <span className="text-slate-400 font-semibold shrink-0">Pendidikan</span>
-                            <span className="font-bold text-slate-700 text-right truncate">{teacher.pendidikanTerakhir}</span>
+                          <div className="flex justify-between items-start gap-2 mb-1.5">
+                            <span className="text-slate-600 font-semibold shrink-0">Pendidikan</span>
+                            <span className="font-bold text-slate-900 text-right break-words min-w-0">{teacher.pendidikanTerakhir}</span>
                           </div>
-                          <div className="flex justify-between gap-2">
-                            <span className="text-slate-400 font-semibold shrink-0">No. HP / WA</span>
-                            <span className="font-bold text-slate-700 text-right truncate">{teacher.telepon}</span>
+                          <div className="flex justify-between items-start gap-2 mb-1.5">
+                            <span className="text-slate-600 font-semibold shrink-0">No. HP / WA</span>
+                            <span className="font-bold text-slate-900 text-right break-words min-w-0">{teacher.telepon}</span>
                           </div>
-                          <div className="flex justify-between gap-2">
-                            <span className="text-slate-400 font-semibold shrink-0">Tahun Ajar</span>
-                            <span className="font-bold text-emerald-700 text-right">{schoolProfile.tahunAjaran}</span>
+                          <div className="flex justify-between items-start gap-2">
+                            <span className="text-slate-600 font-semibold shrink-0">Tahun Ajar</span>
+                            <span className="font-extrabold text-emerald-700 text-right">{schoolProfile.tahunAjaran}</span>
                           </div>
                         </div>
 
                         {/* Barcode-style ID Strip */}
                         <div className="pt-0.5 flex flex-col items-center gap-1">
-                          <div className="flex items-center justify-center gap-[2px] h-4 opacity-70">
+                          <div className="flex items-center justify-center gap-[2px] h-4 opacity-80">
                             {[2, 1, 3, 1, 2, 2, 1, 3, 1, 2, 1, 2, 3, 1, 2, 1, 3, 2].map((w, bIdx) => (
                               <span
                                 key={bIdx}
@@ -1513,14 +1583,14 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
                               />
                             ))}
                           </div>
-                          <span className="text-[8px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+                          <span className="text-[8.5px] font-mono font-bold tracking-wider text-slate-600 uppercase leading-tight">
                             PTK-{String(idx + 1).padStart(2, '0')} • {teacher.id.toUpperCase().slice(0, 10)}
                           </span>
                         </div>
                       </div>
 
                       {/* Card Footer */}
-                      <div className={`px-3 py-2 border-t text-center text-[9px] font-extrabold tracking-wider uppercase ${roleStyles.footer}`}>
+                      <div className={`px-3 py-2 border-t text-center text-[9px] font-extrabold tracking-wider uppercase leading-tight ${roleStyles.footer}`}>
                         Kartu Identitas Pendidik PAUD
                       </div>
                     </div>

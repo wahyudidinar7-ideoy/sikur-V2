@@ -479,9 +479,11 @@ function inlineComputedStylesForWord(sourceEl: HTMLElement): void {
     }
 
     if (cs.fontSize) styles.push(`font-size:${cs.fontSize}`);
+    if (cs.lineHeight && cs.lineHeight !== 'normal') styles.push(`line-height:${cs.lineHeight}`);
     if (cs.fontWeight && cs.fontWeight !== '400') styles.push(`font-weight:${cs.fontWeight}`);
     if (cs.fontStyle === 'italic') styles.push(`font-style:italic`);
     if (cs.textAlign && cs.textAlign !== 'start') styles.push(`text-align:${cs.textAlign}`);
+    if (cs.whiteSpace === 'nowrap') styles.push('white-space:nowrap');
     if (cs.textDecorationLine && cs.textDecorationLine !== 'none') {
       styles.push(`text-decoration:${cs.textDecorationLine}`);
     }
@@ -505,6 +507,11 @@ function inlineComputedStylesForWord(sourceEl: HTMLElement): void {
     const pl = parseFloat(cs.paddingLeft);
     if (pt > 0 || pr > 0 || pb > 0 || pl > 0) {
       styles.push(`padding:${Math.round(pt)}px ${Math.round(pr)}px ${Math.round(pb)}px ${Math.round(pl)}px`);
+    }
+
+    const mt = parseFloat(cs.marginTop);
+    if (mt > 0 && tag !== 'td' && tag !== 'th' && tag !== 'tr') {
+      styles.push(`margin-top:${Math.round(mt)}px`);
     }
 
     const mb = parseFloat(cs.marginBottom);
@@ -628,6 +635,30 @@ function convertGridsToWordTables(root: HTMLElement): void {
     layoutTable.appendChild(tbody);
     gridEl.replaceWith(layoutTable);
   }
+
+  // Konversi lencana (badge) agar rapi 1 baris di tengah tanpa menumpuk di Microsoft Word
+  const badgeEls = Array.from(root.querySelectorAll<HTMLElement>('[data-word-badge="true"]'));
+  for (const badge of badgeEls) {
+    const badgeTable = document.createElement('table');
+    badgeTable.setAttribute('align', 'center');
+    badgeTable.setAttribute(
+      'style',
+      'width:auto;margin:4px auto 6px auto;border-collapse:collapse;border:none;'
+    );
+    const tbody = document.createElement('tbody');
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    const existingStyle = badge.getAttribute('style') || '';
+    td.setAttribute(
+      'style',
+      `${existingStyle};text-align:center;white-space:nowrap;vertical-align:middle;`
+    );
+    td.innerHTML = badge.innerHTML;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    badgeTable.appendChild(tbody);
+    badge.replaceWith(badgeTable);
+  }
 }
 
 /**
@@ -670,6 +701,7 @@ export async function downloadElementAsWord(
       el.removeAttribute('data-word-grid');
       el.removeAttribute('data-word-grid-tops');
       el.removeAttribute('data-word-grid-widths');
+      el.removeAttribute('data-word-badge');
     });
     clone.removeAttribute('class');
 
