@@ -11,7 +11,8 @@ import {
   FileText,
   AlertCircle,
   Download,
-  Loader2
+  Loader2,
+  Upload
 } from 'lucide-react';
 import { DailyTeacherJournal, ClassType, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
@@ -137,6 +138,48 @@ export const TeacherJournalView: React.FC<TeacherJournalViewProps> = ({
     } finally {
       setIsDownloadingWord(false);
     }
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Mohon pilih file gambar (JPG, PNG, WEBP).');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 720;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          setFotoUrl(canvas.toDataURL('image/jpeg', 0.85));
+        } else {
+          setFotoUrl(result);
+        }
+      };
+      img.onerror = () => setFotoUrl(result);
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   return (
@@ -391,14 +434,48 @@ export const TeacherJournalView: React.FC<TeacherJournalViewProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">URL Foto Dokumentasi</label>
-                <input
-                  type="text"
-                  value={fotoUrl}
-                  onChange={(e) => setFotoUrl(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
-                />
+              <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-2.5">
+                <label className="block font-semibold text-slate-700">Foto Dokumentasi Kegiatan</label>
+                <div className="flex items-start gap-3">
+                  <div className="w-24 h-20 rounded-xl border border-slate-200 bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    {fotoUrl ? (
+                      <img
+                        src={fotoUrl}
+                        alt="Pratinjau Foto Dokumentasi"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Camera className="w-6 h-6 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload Foto</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handlePhotoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      {fotoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setFotoUrl('')}
+                          className="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px] inline-flex items-center gap-1 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Hapus Foto</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      Unggah foto dokumentasi kegiatan kelas (JPG, PNG, WEBP) dari perangkat Anda.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
