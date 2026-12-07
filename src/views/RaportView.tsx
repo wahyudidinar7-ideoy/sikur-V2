@@ -524,7 +524,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
               className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5 transition-transform hover:scale-105"
             >
               <Check className="w-4 h-4" />
-              <span>Simpan Narasi</span>
+              <span>Simpan Raport</span>
             </button>
           ) : (
             <button
@@ -532,7 +532,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
               className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit Narasi</span>
+              <span>Edit Raport &amp; Narasi</span>
             </button>
           )}
 
@@ -811,53 +811,279 @@ export const RaportView: React.FC<RaportViewProps> = ({
           {/* III. PERTUMBUHAN FISIK & REKAP KEHADIRAN */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             {/* Pertumbuhan Fisik */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <span className="font-display font-bold text-xs uppercase text-slate-800 block">
-                III. Pertumbuhan Fisik & Kesehatan
-              </span>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="bg-white p-2 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Tinggi Badan</span>
-                  <span className="font-bold text-slate-800">{formData.pertumbuhanFisik.tinggiBadan} cm</span>
-                </div>
-                <div className="bg-white p-2 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Berat Badan</span>
-                  <span className="font-bold text-slate-800">{formData.pertumbuhanFisik.beratBadan} kg</span>
-                </div>
-                <div className="bg-white p-2 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Lingkar Kepala</span>
-                  <span className="font-bold text-slate-800">{formData.pertumbuhanFisik.lingkarKepala} cm</span>
-                </div>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display font-bold text-xs uppercase text-slate-800 block">
+                  III. Pertumbuhan Fisik &amp; Kesehatan
+                </span>
+                {!isEditing && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                    className="no-print px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px] flex items-center gap-1"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
               </div>
-              <div className="text-[11px] text-slate-600">
-                <strong>Status Gizi: </strong> {formData.pertumbuhanFisik.statusGizi}
-              </div>
-              <div className="text-[11px] text-slate-600">
-                <strong>Kesehatan Gigi: </strong> {formData.pertumbuhanFisik.kesehatanGigi}
-              </div>
+
+              {isEditing ? (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="bg-white p-2 rounded-xl border border-slate-200">
+                      <label className="text-[10px] text-slate-500 font-semibold block mb-1">
+                        Tinggi Badan (cm)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        value={formData.pertumbuhanFisik.tinggiBadan}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            pertumbuhanFisik: {
+                              ...formData.pertumbuhanFisik,
+                              tinggiBadan: Math.max(0, Number(e.target.value) || 0),
+                            },
+                          })
+                        }
+                        className="w-full px-2 py-1 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                      />
+                    </div>
+                    <div className="bg-white p-2 rounded-xl border border-slate-200">
+                      <label className="text-[10px] text-slate-500 font-semibold block mb-1">
+                        Berat Badan (kg)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        value={formData.pertumbuhanFisik.beratBadan}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            pertumbuhanFisik: {
+                              ...formData.pertumbuhanFisik,
+                              beratBadan: Math.max(0, Number(e.target.value) || 0),
+                            },
+                          })
+                        }
+                        className="w-full px-2 py-1 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                      />
+                    </div>
+                    <div className="bg-white p-2 rounded-xl border border-slate-200">
+                      <label className="text-[10px] text-slate-500 font-semibold block mb-1">
+                        Lingkar Kepala (cm)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        value={formData.pertumbuhanFisik.lingkarKepala}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            pertumbuhanFisik: {
+                              ...formData.pertumbuhanFisik,
+                              lingkarKepala: Math.max(0, Number(e.target.value) || 0),
+                            },
+                          })
+                        }
+                        className="w-full px-2 py-1 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      Status Gizi
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.pertumbuhanFisik.statusGizi}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          pertumbuhanFisik: {
+                            ...formData.pertumbuhanFisik,
+                            statusGizi: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="Contoh: Gizi Baik / Normal"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      Kesehatan Gigi
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.pertumbuhanFisik.kesehatanGigi}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          pertumbuhanFisik: {
+                            ...formData.pertumbuhanFisik,
+                            kesehatanGigi: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="Contoh: Gigi bersih, rajin sikat gigi pagi & malam"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-white p-2 rounded-xl border border-slate-200">
+                      <span className="text-[10px] text-slate-500 block">Tinggi Badan</span>
+                      <span className="font-bold text-slate-800">{formData.pertumbuhanFisik.tinggiBadan} cm</span>
+                    </div>
+                    <div className="bg-white p-2 rounded-xl border border-slate-200">
+                      <span className="text-[10px] text-slate-500 block">Berat Badan</span>
+                      <span className="font-bold text-slate-800">{formData.pertumbuhanFisik.beratBadan} kg</span>
+                    </div>
+                    <div className="bg-white p-2 rounded-xl border border-slate-200">
+                      <span className="text-[10px] text-slate-500 block">Lingkar Kepala</span>
+                      <span className="font-bold text-slate-800">{formData.pertumbuhanFisik.lingkarKepala} cm</span>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    <strong>Status Gizi: </strong> {formData.pertumbuhanFisik.statusGizi}
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    <strong>Kesehatan Gigi: </strong> {formData.pertumbuhanFisik.kesehatanGigi}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Kehadiran */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <span className="font-display font-bold text-xs uppercase text-slate-800 block">
-                IV. Rekapitulasi Kehadiran
-              </span>
-              <div className="grid grid-cols-3 gap-2 text-center pt-2">
-                <div className="bg-white p-2 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Sakit</span>
-                  <span className="font-bold text-slate-800">{formData.kehadiran.sakit} Hari</span>
-                </div>
-                <div className="bg-white p-2 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Izin</span>
-                  <span className="font-bold text-slate-800">{formData.kehadiran.izin} Hari</span>
-                </div>
-                <div className="bg-white p-2 rounded-xl border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Tanpa Keterangan</span>
-                  <span className="font-bold text-slate-800">{formData.kehadiran.tanpaKeterangan} Hari</span>
-                </div>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display font-bold text-xs uppercase text-slate-800 block">
+                  IV. Rekapitulasi Kehadiran
+                </span>
+                {!isEditing && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                    className="no-print px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px] flex items-center gap-1"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
               </div>
+
+              {isEditing ? (
+                <div className="grid grid-cols-3 gap-2 pt-2">
+                  <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                    <label className="text-[10px] text-slate-500 font-semibold block mb-1 text-center">
+                      Sakit (Hari)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.kehadiran.sakit}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          kehadiran: {
+                            ...formData.kehadiran,
+                            sakit: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                          },
+                        })
+                      }
+                      className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                    />
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                    <label className="text-[10px] text-slate-500 font-semibold block mb-1 text-center">
+                      Izin (Hari)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.kehadiran.izin}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          kehadiran: {
+                            ...formData.kehadiran,
+                            izin: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                          },
+                        })
+                      }
+                      className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                    />
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                    <label className="text-[10px] text-slate-500 font-semibold block mb-1 text-center">
+                      Tanpa Keterangan (Hari)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formData.kehadiran.tanpaKeterangan}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          kehadiran: {
+                            ...formData.kehadiran,
+                            tanpaKeterangan: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                          },
+                        })
+                      }
+                      className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 text-center focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 text-center pt-2">
+                  <div className="bg-white p-2 rounded-xl border border-slate-200">
+                    <span className="text-[10px] text-slate-500 block">Sakit</span>
+                    <span className="font-bold text-slate-800">{formData.kehadiran.sakit} Hari</span>
+                  </div>
+                  <div className="bg-white p-2 rounded-xl border border-slate-200">
+                    <span className="text-[10px] text-slate-500 block">Izin</span>
+                    <span className="font-bold text-slate-800">{formData.kehadiran.izin} Hari</span>
+                  </div>
+                  <div className="bg-white p-2 rounded-xl border border-slate-200">
+                    <span className="text-[10px] text-slate-500 block">Tanpa Keterangan</span>
+                    <span className="font-bold text-slate-800">{formData.kehadiran.tanpaKeterangan} Hari</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
+
+          {isEditing && (
+            <div className="no-print flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFormData(activeRaport);
+                  setIsEditing(false);
+                }}
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveRaport}
+                className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5"
+              >
+                <Check className="w-4 h-4" />
+                <span>Simpan Perubahan Raport</span>
+              </button>
+            </div>
+          )}
 
           {/* V. REFLEKSI GURU & SARAN ORANG TUA */}
           <div className="space-y-3">

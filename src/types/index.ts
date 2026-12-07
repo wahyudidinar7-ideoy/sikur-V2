@@ -40,6 +40,12 @@ export interface KospData {
   misi: string[];
   tujuan: string[];
   karakteristik: string;
+  pilarKarakteristik?: {
+    ikon: string;
+    judul: string;
+    deskripsi: string;
+  }[];
+  pengorganisasianDeskripsi?: string;
   namaPengawas?: string;
   nipPengawas?: string;
   tanggalPenetapan?: string;

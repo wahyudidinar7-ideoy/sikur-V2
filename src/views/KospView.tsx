@@ -46,6 +46,33 @@ export const KospView: React.FC<KospViewProps> = ({
   const currentNipPengawas = formData.nipPengawas || '19710314 199803 2 004';
   const currentTanggalPenetapan = formData.tanggalPenetapan || '14 Juli 2026';
 
+  const defaultPilarKarakteristik = [
+    {
+      ikon: '🎮',
+      judul: 'Play-Based Learning',
+      deskripsi: 'Sentra bermain peran, sensori, balok, dan kreasi seni alami.',
+    },
+    {
+      ikon: '🌱',
+      judul: 'Loose Parts Nusantara',
+      deskripsi: 'Pemanfaatan batu kali, ranting, biji-bijian, dan wadah daur ulang.',
+    },
+    {
+      ikon: '❤️',
+      judul: 'Budaya 5S & Ramah Anak',
+      deskripsi: 'Senyum, Salam, Sapa, Sopan, Santun dan perlindungan anak.',
+    },
+  ];
+
+  const currentPilarKarakteristik =
+    formData.pilarKarakteristik && formData.pilarKarakteristik.length > 0
+      ? formData.pilarKarakteristik
+      : defaultPilarKarakteristik;
+
+  const currentPengorganisasianDeskripsi =
+    formData.pengorganisasianDeskripsi ??
+    `Pembelajaran di ${schoolProfile.namaSekolah} dilaksanakan dengan model Sentra / Area (Bermain Balok, Main Peran, Sensorimotor, Seni & Kreativitas, Literasi & STEAM) dengan muatan 6 Dimensi Profil Pelajar Pancasila:`;
+
   const handleOpenEditPengawas = () => {
     setPengawasNama(currentNamaPengawas);
     setPengawasNip(currentNipPengawas);
@@ -250,18 +277,64 @@ export const KospView: React.FC<KospViewProps> = ({
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs">
-                <span className="font-bold text-amber-900 block mb-1">🎮 Play-Based Learning</span>
-                <span className="text-slate-600">Sentra bermain peran, sensori, balok, dan kreasi seni alami.</span>
-              </div>
-              <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-xs">
-                <span className="font-bold text-sky-900 block mb-1">🌱 Loose Parts Nusantara</span>
-                <span className="text-slate-600">Pemanfaatan batu kali, ranting, biji-bijian, dan wadah daur ulang.</span>
-              </div>
-              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs">
-                <span className="font-bold text-rose-900 block mb-1">❤️ Budaya 5S & Ramah Anak</span>
-                <span className="text-slate-600">Senyum, Salam, Sapa, Sopan, Santun dan perlindungan anak.</span>
-              </div>
+              {currentPilarKarakteristik.map((pilar, idx) => {
+                const bgStyles = [
+                  'bg-amber-50 border-amber-200 text-amber-900',
+                  'bg-sky-50 border-sky-200 text-sky-900',
+                  'bg-rose-50 border-rose-200 text-rose-900',
+                ];
+                const styleClass = bgStyles[idx % bgStyles.length];
+                return (
+                  <div key={idx} className={`p-4 rounded-2xl border text-xs ${styleClass}`}>
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={pilar.ikon}
+                            onChange={(e) => {
+                              const next = currentPilarKarakteristik.map((item, i) =>
+                                i === idx ? { ...item, ikon: e.target.value } : item
+                              );
+                              setFormData({ ...formData, pilarKarakteristik: next });
+                            }}
+                            className="w-10 px-1.5 py-1 bg-white border border-slate-200 rounded-lg text-center text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={pilar.judul}
+                            onChange={(e) => {
+                              const next = currentPilarKarakteristik.map((item, i) =>
+                                i === idx ? { ...item, judul: e.target.value } : item
+                              );
+                              setFormData({ ...formData, pilarKarakteristik: next });
+                            }}
+                            className="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                          />
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={pilar.deskripsi}
+                          onChange={(e) => {
+                            const next = currentPilarKarakteristik.map((item, i) =>
+                              i === idx ? { ...item, deskripsi: e.target.value } : item
+                            );
+                            setFormData({ ...formData, pilarKarakteristik: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700"
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <span className="font-bold block mb-1">
+                          {pilar.ikon} {pilar.judul}
+                        </span>
+                        <span className="text-slate-600">{pilar.deskripsi}</span>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -392,31 +465,138 @@ export const KospView: React.FC<KospViewProps> = ({
         {/* TAB 3: 6 Dimensi P5 PAUD */}
         {activeTab === 'p5' && (
           <div className="space-y-4">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="font-display font-bold text-lg text-slate-800">
-                E. Penguatan 6 Dimensi Profil Pelajar Pancasila (PAUD)
-              </h2>
-              <p className="text-xs text-slate-500">
-                Konsep integrasi nilai-nilai luhur Pancasila dalam pembiasaan harian dan proyek bermakna anak usia dini.
-              </p>
+            <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display font-bold text-lg text-slate-800">
+                  E. Penguatan 6 Dimensi Profil Pelajar Pancasila (PAUD)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Konsep integrasi nilai-nilai luhur Pancasila dalam pembiasaan harian dan proyek bermakna anak usia dini.
+                </p>
+              </div>
+              {isEditing && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData({
+                      ...formData,
+                      dimensiP5: [
+                        ...formData.dimensiP5,
+                        {
+                          nama: `${formData.dimensiP5.length + 1}. Dimensi Baru`,
+                          deskripsi: 'Deskripsi dimensi profil pelajar Pancasila...',
+                          fokusPaud: 'Contoh aktivitas pembiasaan di TK...',
+                        },
+                      ],
+                    })
+                  }
+                  className="px-3.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center gap-1 shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah Dimensi P5</span>
+                </button>
+              )}
             </div>
+
+            {isEditing && (
+              <div className="p-3.5 rounded-2xl bg-sky-50/60 border border-sky-200 space-y-1.5 text-xs">
+                <label className="block font-bold text-sky-900">
+                  Pengantar Pengorganisasian Pembelajaran (Muncul di Cetak KOSP Bagian III):
+                </label>
+                <textarea
+                  rows={2}
+                  value={currentPengorganisasianDeskripsi}
+                  onChange={(e) =>
+                    setFormData({ ...formData, pengorganisasianDeskripsi: e.target.value })
+                  }
+                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {formData.dimensiP5.map((dim, idx) => (
-                <div key={idx} className="p-4 rounded-3xl bg-slate-50/80 border border-slate-200/80 text-xs space-y-2">
-                  <div className="font-display font-bold text-sm text-slate-800 flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center font-extrabold text-xs">
-                      {idx + 1}
-                    </span>
-                    <span>{dim.nama}</span>
-                  </div>
-                  <p className="text-slate-600 leading-relaxed">
-                    {dim.deskripsi}
-                  </p>
-                  <div className="bg-white p-2.5 rounded-xl border border-emerald-200 text-emerald-800 text-[11px] font-medium">
-                    <span className="font-bold">Aktivitas di TK: </span>
-                    {dim.fokusPaud}
-                  </div>
+                <div key={idx} className="p-4 rounded-3xl bg-slate-50/80 border border-slate-200/80 text-xs space-y-2.5">
+                  {isEditing ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center font-extrabold text-xs shrink-0">
+                          {idx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={dim.nama}
+                          onChange={(e) => {
+                            const updated = formData.dimensiP5.map((item, i) =>
+                              i === idx ? { ...item, nama: e.target.value } : item
+                            );
+                            setFormData({ ...formData, dimensiP5: updated });
+                          }}
+                          className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                          placeholder="Nama Dimensi P5"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = formData.dimensiP5.filter((_, i) => i !== idx);
+                            setFormData({ ...formData, dimensiP5: updated });
+                          }}
+                          className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 shrink-0"
+                          title="Hapus Dimensi"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-slate-600 text-[11px] mb-1">
+                          Deskripsi Dimensi:
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={dim.deskripsi}
+                          onChange={(e) => {
+                            const updated = formData.dimensiP5.map((item, i) =>
+                              i === idx ? { ...item, deskripsi: e.target.value } : item
+                            );
+                            setFormData({ ...formData, dimensiP5: updated });
+                          }}
+                          className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-emerald-800 text-[11px] mb-1">
+                          Aktivitas di TK:
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={dim.fokusPaud}
+                          onChange={(e) => {
+                            const updated = formData.dimensiP5.map((item, i) =>
+                              i === idx ? { ...item, fokusPaud: e.target.value } : item
+                            );
+                            setFormData({ ...formData, dimensiP5: updated });
+                          }}
+                          className="w-full p-2.5 bg-white border border-emerald-200 rounded-xl text-xs text-emerald-900 focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-display font-bold text-sm text-slate-800 flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center font-extrabold text-xs shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span>{dim.nama}</span>
+                      </div>
+                      <p className="text-slate-600 leading-relaxed">
+                        {dim.deskripsi}
+                      </p>
+                      <div className="bg-white p-2.5 rounded-xl border border-emerald-200 text-emerald-800 text-[11px] font-medium">
+                        <span className="font-bold">Aktivitas di TK: </span>
+                        {dim.fokusPaud}
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
@@ -426,30 +606,130 @@ export const KospView: React.FC<KospViewProps> = ({
         {/* TAB 4: Kalender Pendidikan */}
         {activeTab === 'kalender' && (
           <div className="space-y-4">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="font-display font-bold text-lg text-slate-800">
-                F. Kalender Akademik & Agenda Tahunan
-              </h2>
-              <p className="text-xs text-slate-500">
-                Rangkaian kegiatan tema semester ganjil dan genap tahun ajaran {schoolProfile.tahunAjaran}.
-              </p>
+            <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display font-bold text-lg text-slate-800">
+                  F. Kalender Akademik &amp; Agenda Tahunan
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Rangkaian kegiatan tema semester ganjil dan genap tahun ajaran {schoolProfile.tahunAjaran}.
+                </p>
+              </div>
+              {isEditing && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData({
+                      ...formData,
+                      kalenderRingkas: [
+                        ...formData.kalenderRingkas,
+                        {
+                          bulan: 'Bulan Baru',
+                          kegiatan: 'Kegiatan akademik / agenda sekolah...',
+                          keterangan: 'Keterangan',
+                        },
+                      ],
+                    })
+                  }
+                  className="px-3.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center gap-1 shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah Agenda</span>
+                </button>
+              )}
             </div>
 
             <div className="divide-y divide-slate-100">
               {formData.kalenderRingkas.map((kal, idx) => (
-                <div key={idx} className="py-3 flex items-center justify-between gap-4 text-xs">
-                  <div className="font-bold text-emerald-700 w-32 shrink-0">
-                    {kal.bulan}
-                  </div>
-                  <div className="flex-1 text-slate-800 font-semibold">
-                    {kal.kegiatan}
-                  </div>
-                  <div className="text-[11px] text-slate-500 bg-slate-100 px-3 py-1 rounded-full shrink-0">
-                    {kal.keterangan}
-                  </div>
+                <div key={idx} className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+                  {isEditing ? (
+                    <>
+                      <input
+                        type="text"
+                        value={kal.bulan}
+                        onChange={(e) => {
+                          const updated = formData.kalenderRingkas.map((item, i) =>
+                            i === idx ? { ...item, bulan: e.target.value } : item
+                          );
+                          setFormData({ ...formData, kalenderRingkas: updated });
+                        }}
+                        placeholder="Bulan (cth: Juli 2026)"
+                        className="w-full md:w-36 px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-bold text-emerald-700 shrink-0 focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                      />
+                      <input
+                        type="text"
+                        value={kal.kegiatan}
+                        onChange={(e) => {
+                          const updated = formData.kalenderRingkas.map((item, i) =>
+                            i === idx ? { ...item, kegiatan: e.target.value } : item
+                          );
+                          setFormData({ ...formData, kalenderRingkas: updated });
+                        }}
+                        placeholder="Nama kegiatan atau agenda"
+                        className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-semibold focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                      />
+                      <div className="flex items-center gap-2 shrink-0">
+                        <input
+                          type="text"
+                          value={kal.keterangan}
+                          onChange={(e) => {
+                            const updated = formData.kalenderRingkas.map((item, i) =>
+                              i === idx ? { ...item, keterangan: e.target.value } : item
+                            );
+                            setFormData({ ...formData, kalenderRingkas: updated });
+                          }}
+                          placeholder="Keterangan"
+                          className="w-full md:w-44 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-[11px] text-slate-600 focus:ring-2 focus:ring-emerald-400 focus:outline-hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = formData.kalenderRingkas.filter((_, i) => i !== idx);
+                            setFormData({ ...formData, kalenderRingkas: updated });
+                          }}
+                          className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 shrink-0"
+                          title="Hapus Agenda"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-bold text-emerald-700 w-32 shrink-0">
+                        {kal.bulan}
+                      </div>
+                      <div className="flex-1 text-slate-800 font-semibold">
+                        {kal.kegiatan}
+                      </div>
+                      <div className="text-[11px] text-slate-500 bg-slate-100 px-3 py-1 rounded-full shrink-0">
+                        {kal.keterangan}
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {isEditing && (
+          <div className="mt-6 pt-4 border-t border-slate-100 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => { setFormData(kospData); setIsEditing(false); }}
+              className="px-4 py-2 rounded-full border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold text-xs"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-200 flex items-center gap-1.5"
+            >
+              <Check className="w-4 h-4" />
+              <span>Simpan Perubahan KOSP</span>
+            </button>
           </div>
         )}
 
@@ -530,6 +810,14 @@ export const KospView: React.FC<KospViewProps> = ({
                 <section>
                   <h4 className="font-bold text-sm text-slate-900 mb-1">I. KARAKTERISTIK SATUAN PENDIDIKAN</h4>
                   <p className="text-justify">{formData.karakteristik}</p>
+                  <div className="grid grid-cols-3 gap-2.5 mt-2.5">
+                    {currentPilarKarakteristik.map((pilar, i) => (
+                      <div key={i} className="p-2.5 rounded-xl border border-slate-300 bg-slate-50 text-[11px]">
+                        <div className="font-bold text-slate-900">{pilar.judul}</div>
+                        <div className="text-slate-600 mt-0.5">{pilar.deskripsi}</div>
+                      </div>
+                    ))}
+                  </div>
                 </section>
 
                 <section>
@@ -555,17 +843,46 @@ export const KospView: React.FC<KospViewProps> = ({
                 </section>
 
                 <section>
-                  <h4 className="font-bold text-sm text-slate-900 mb-1">III. PENGORGANISASIAN PEMBELAJARAN & PROFIL PELAJAR PANCASILA</h4>
+                  <h4 className="font-bold text-sm text-slate-900 mb-1">III. ENAM DIMENSI PROFIL PELAJAR PANCASILA (P5 PAUD)</h4>
                   <p className="text-justify mb-2">
-                    Pembelajaran di {schoolProfile.namaSekolah} dilaksanakan dengan model Sentra / Area (Bermain Balok, Main Peran, Sensorimotor, Seni & Kreativitas, Literasi & STEAM) dengan muatan 6 Dimensi Profil Pelajar Pancasila:
+                    {currentPengorganisasianDeskripsi}
                   </p>
-                  <ul className="list-disc ml-6 space-y-1">
+                  <ul className="list-disc ml-6 space-y-1.5">
                     {formData.dimensiP5.map((d, i) => (
-                      <li key={i}>
+                      <li key={i} className="break-inside-avoid">
                         <span className="font-bold">{d.nama}:</span> {d.deskripsi}
+                        {d.fokusPaud && (
+                          <div className="text-[11px] text-slate-600 italic mt-0.5">
+                            Aktivitas di TK: {d.fokusPaud}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
+                </section>
+
+                <section>
+                  <h4 className="font-bold text-sm text-slate-900 mb-2">IV. KALENDER PENDIDIKAN &amp; AGENDA TAHUNAN</h4>
+                  <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                    <thead className="bg-slate-100 text-slate-900 font-bold">
+                      <tr>
+                        <th className="py-1.5 px-2.5 border border-slate-300 text-center w-10">No</th>
+                        <th className="py-1.5 px-2.5 border border-slate-300 text-left w-32">Bulan / Waktu</th>
+                        <th className="py-1.5 px-2.5 border border-slate-300 text-left">Kegiatan / Agenda Sekolah</th>
+                        <th className="py-1.5 px-2.5 border border-slate-300 text-left w-44">Keterangan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {formData.kalenderRingkas.map((kal, i) => (
+                        <tr key={i}>
+                          <td className="py-1.5 px-2.5 border border-slate-300 text-center font-semibold">{i + 1}</td>
+                          <td className="py-1.5 px-2.5 border border-slate-300 font-bold text-slate-800">{kal.bulan}</td>
+                          <td className="py-1.5 px-2.5 border border-slate-300 text-slate-800">{kal.kegiatan}</td>
+                          <td className="py-1.5 px-2.5 border border-slate-300 text-slate-600">{kal.keterangan}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </section>
               </div>
 
