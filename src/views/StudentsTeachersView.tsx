@@ -23,6 +23,7 @@ import { Student, Teacher, ClassType, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getPrincipalInfo, getClassTeacherName } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface StudentsTeachersViewProps {
@@ -1182,14 +1183,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
             {/* Printable Content */}
             <div ref={studentPrintRef} className="mt-6 space-y-5 font-sans print:mt-0">
               {/* Kop Surat */}
-              <div className="text-center border-b-2 border-slate-800 pb-3">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-slate-900">
-                  {schoolProfile.namaSekolah}
-                </h2>
-                <p className="text-[11px] text-slate-600">
-                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp: {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
-                </p>
-              </div>
+              <KopSurat />
 
               <div className="text-center">
                 <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
@@ -1344,14 +1338,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
             {/* Printable Content */}
             <div ref={teacherPrintRef} className="mt-6 space-y-5 font-sans print:mt-0">
               {/* Kop Surat */}
-              <div className="text-center border-b-2 border-slate-800 pb-3">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-slate-900">
-                  {schoolProfile.namaSekolah}
-                </h2>
-                <p className="text-[11px] text-slate-600">
-                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp: {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
-                </p>
-              </div>
+              <KopSurat />
 
               <div className="text-center">
                 <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">

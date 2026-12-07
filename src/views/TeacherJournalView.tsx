@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DailyTeacherJournal, ClassType, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface TeacherJournalViewProps {
@@ -544,16 +545,11 @@ export const TeacherJournalView: React.FC<TeacherJournalViewProps> = ({
 
             <div ref={printContentRef} className="mt-6 space-y-5 font-sans print:mt-0">
               {/* Kop Surat */}
-              <div className="border-b-2 border-slate-900 pb-3 text-center">
-                <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
-                  {schoolProfile.namaSekolah}
-                </h2>
-                <h1 className="font-display font-extrabold text-lg text-slate-900 uppercase">
+              <KopSurat />
+              <div className="text-center">
+                <h1 className="font-display font-extrabold text-lg text-slate-900 uppercase underline">
                   JURNAL HARIAN PEMBELAJARAN GURU PAUD
                 </h1>
-                <p className="text-[11px] text-slate-600">
-                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • NPSN: {schoolProfile.npsn}
-                </p>
                 <p className="text-[11px] font-semibold text-slate-700 mt-0.5">
                   Kelompok {activeClass} • Semester {schoolProfile.semesterAktif} • Tahun Ajaran {schoolProfile.tahunAjaran}
                 </p>

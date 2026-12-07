@@ -24,6 +24,7 @@ import { generateRaportNarrativeFromAssessments } from '../utils/aiGenerator';
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord, printElementNow } from '../utils/printHelper';
 
 type NarrativeFieldKey =
@@ -561,15 +562,13 @@ export const RaportView: React.FC<RaportViewProps> = ({
     return (
       <div className="bg-white rounded-3xl p-6 lg:p-8 border border-slate-200 space-y-5 print:border-none print:p-0">
         {/* Header Kop Resmi */}
-        <div className="border-b-2 border-slate-900 pb-3 text-center">
-          <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
-            {schoolProfile.namaSekolah}
-          </h2>
-          <h1 className="font-display font-extrabold text-lg lg:text-xl text-slate-900 uppercase">
+        <KopSurat />
+        <div className="text-center">
+          <h1 className="font-display font-extrabold text-lg lg:text-xl text-slate-900 uppercase underline">
             LAPORAN PERKEMBANGAN MURID
           </h1>
-          <p className="text-[11px] text-slate-500 font-medium">
-            Semester {raport.semester} • Tahun Ajaran {raport.tahunAjaran} • NPSN: {schoolProfile.npsn}
+          <p className="text-[11px] text-slate-600 font-medium mt-0.5">
+            Semester {raport.semester} • Tahun Ajaran {raport.tahunAjaran}
           </p>
         </div>
 
@@ -864,15 +863,13 @@ export const RaportView: React.FC<RaportViewProps> = ({
         <div className="bg-white rounded-3xl p-6 lg:p-10 border border-slate-200/80 shadow-xs print-container space-y-6">
           
           {/* Header Kop Resmi */}
-          <div className="border-b-2 border-slate-900 pb-3 text-center">
-            <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
-              {schoolProfile.namaSekolah}
-            </h2>
-            <h1 className="font-display font-extrabold text-lg lg:text-xl text-slate-900 uppercase">
+          <KopSurat />
+          <div className="text-center">
+            <h1 className="font-display font-extrabold text-lg lg:text-xl text-slate-900 uppercase underline">
               LAPORAN PERKEMBANGAN MURID
             </h1>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Semester {formData.semester} • Tahun Ajaran {formData.tahunAjaran} • NPSN: {schoolProfile.npsn}
+            <p className="text-[11px] text-slate-600 font-medium mt-0.5">
+              Semester {formData.semester} • Tahun Ajaran {formData.tahunAjaran}
             </p>
           </div>
 

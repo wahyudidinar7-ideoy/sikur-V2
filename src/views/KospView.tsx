@@ -17,6 +17,7 @@ import {
 import { KospData, SchoolProfile } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface KospViewProps {
@@ -780,20 +781,7 @@ export const KospView: React.FC<KospViewProps> = ({
             <div ref={printContentRef} className="mt-6 font-serif text-slate-900 text-sm space-y-6 max-w-3xl mx-auto print:mt-0 print:max-w-full">
               
               {/* Kop Surat Resmi */}
-              <div className="text-center border-b-2 border-slate-900 pb-4">
-                <h3 className="text-xs uppercase tracking-widest font-sans font-bold text-slate-600">
-                  Pemerintah {schoolProfile.kota}
-                </h3>
-                <h3 className="text-xs uppercase tracking-wider font-sans font-bold text-slate-700 mt-0.5">
-                  Dinas Pendidikan Pemuda dan Olahraga Kabupaten Pangandaran
-                </h3>
-                <h1 className="text-xl font-bold font-serif uppercase tracking-wider mt-1">
-                  {schoolProfile.namaSekolah}
-                </h1>
-                <p className="text-xs font-sans text-slate-600 mt-1">
-                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp: {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
-                </p>
-              </div>
+              <KopSurat className="pb-4" />
 
               {/* Title */}
               <div className="text-center py-4">

@@ -26,6 +26,7 @@ import { fireJoyfulConfetti } from '../utils/confetti';
 import { generateRaportNarrativeFromAssessments } from '../utils/aiGenerator';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface BukuIndukViewProps {
@@ -338,21 +339,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
         {/* HALAMAN 1: BUKU INDUK & RIWAYAT MURID DI TK */}
         <div className="page-break bg-white rounded-3xl p-6 lg:p-8 border border-slate-200 space-y-5 print:border-none print:p-0">
           {/* Kop Surat Resmi */}
-          <div className="border-b-2 border-slate-900 pb-3 text-center">
-            <p className="text-[11px] uppercase tracking-widest font-bold text-slate-600">
-              Pemerintah {schoolProfile.kota}
-            </p>
-            <p className="text-[11px] uppercase tracking-wider font-bold text-slate-700 mt-0.5">
-              Dinas Pendidikan Pemuda dan Olahraga Kabupaten Pangandaran
-            </p>
-            <h2 className="font-display font-extrabold text-lg text-slate-900 uppercase mt-0.5">
-              {schoolProfile.namaSekolah}
-            </h2>
-            <p className="text-[11px] text-slate-600">
-              {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp:{' '}
-              {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
-            </p>
-          </div>
+          <KopSurat />
 
           <div className="text-center">
             <h1 className="font-display font-extrabold text-base lg:text-lg uppercase tracking-wide text-slate-900 underline">

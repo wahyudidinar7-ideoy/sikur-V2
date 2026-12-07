@@ -24,6 +24,7 @@ import { generateAutoRpph } from '../utils/aiGenerator';
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface RpphViewProps {
@@ -331,14 +332,12 @@ export const RpphView: React.FC<RpphViewProps> = ({
       <div className="bg-white rounded-3xl p-6 lg:p-8 border border-slate-200/80 shadow-xs print-container space-y-6">
         
         {/* Header Kop RPPH PAUD Resmi */}
-        <div className="border-b-2 border-slate-800 pb-3 text-center">
-          <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
-            {schoolProfile.namaSekolah}
-          </h2>
-          <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase">
+        <KopSurat />
+        <div className="text-center">
+          <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase underline">
             MODUL AJAR / RENCANA PELAKSANAAN PEMBELAJARAN HARIAN (RPPH)
           </h1>
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-[11px] text-slate-600 font-medium mt-0.5">
             Kurikulum Merdeka PAUD • Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {formData.semester} • Kelompok {formData.kelompok} • Guru Kelas: {classTeacherName}
           </p>
         </div>
@@ -973,14 +972,12 @@ export const RpphView: React.FC<RpphViewProps> = ({
 
             <div ref={printContentRef} className="mt-6 space-y-5 font-sans print:mt-0">
               {/* Header Kop RPPH */}
-              <div className="border-b-2 border-slate-800 pb-3 text-center">
-                <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
-                  {schoolProfile.namaSekolah}
-                </h2>
-                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase">
+              <KopSurat />
+              <div className="text-center">
+                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase underline">
                   MODUL AJAR / RENCANA PELAKSANAAN PEMBELAJARAN HARIAN (RPPH)
                 </h1>
-                <p className="text-[11px] text-slate-600 font-medium">
+                <p className="text-[11px] text-slate-600 font-medium mt-0.5">
                   Kurikulum Merdeka PAUD • Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {formData.semester} • Kelompok {formData.kelompok} • Guru Kelas: {classTeacherName}
                 </p>
               </div>

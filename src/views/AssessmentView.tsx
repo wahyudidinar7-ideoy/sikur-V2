@@ -30,6 +30,7 @@ import {
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { initialSchoolProfile } from '../data/initialData';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface AssessmentViewProps {
@@ -340,21 +341,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   const renderSingleExportSheet = () => (
     <div className="bg-white p-6 space-y-5 font-sans text-slate-900 text-xs">
       {/* Kop Surat Resmi */}
-      <div className="border-b-2 border-slate-900 pb-3 text-center">
-        <p className="text-[11px] uppercase tracking-widest font-bold text-slate-600">
-          Pemerintah {schoolProfile.kota}
-        </p>
-        <p className="text-[11px] uppercase tracking-wider font-bold text-slate-700 mt-0.5">
-          Dinas Pendidikan Pemuda dan Olahraga Kabupaten Pangandaran
-        </p>
-        <h2 className="font-display font-extrabold text-lg text-slate-900 uppercase mt-0.5">
-          {schoolProfile.namaSekolah}
-        </h2>
-        <p className="text-[11px] text-slate-600">
-          {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp:{' '}
-          {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
-        </p>
-      </div>
+      <KopSurat />
 
       <div className="text-center">
         <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
@@ -525,21 +512,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   const renderClassExportSheet = () => (
     <div className="bg-white p-6 space-y-5 font-sans text-slate-900 text-xs">
       {/* Kop Surat Resmi */}
-      <div className="border-b-2 border-slate-900 pb-3 text-center">
-        <p className="text-[11px] uppercase tracking-widest font-bold text-slate-600">
-          Pemerintah {schoolProfile.kota}
-        </p>
-        <p className="text-[11px] uppercase tracking-wider font-bold text-slate-700 mt-0.5">
-          Dinas Pendidikan Pemuda dan Olahraga Kabupaten Pangandaran
-        </p>
-        <h2 className="font-display font-extrabold text-lg text-slate-900 uppercase mt-0.5">
-          {schoolProfile.namaSekolah}
-        </h2>
-        <p className="text-[11px] text-slate-600">
-          {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • Telp:{' '}
-          {schoolProfile.telepon} • NPSN: {schoolProfile.npsn}
-        </p>
-      </div>
+      <KopSurat />
 
       <div className="text-center">
         <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">

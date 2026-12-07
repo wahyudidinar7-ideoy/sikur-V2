@@ -18,6 +18,7 @@ import { RppmItem, SchoolProfile, ClassType, SemesterType, Teacher } from '../ty
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface RppmViewProps {
@@ -285,16 +286,16 @@ export const RppmView: React.FC<RppmViewProps> = ({
       <div className="bg-white rounded-3xl p-6 lg:p-8 border border-slate-200/80 shadow-xs print-container">
         
         {/* Header Kop Surat (Official PAUD layout) */}
-        <div className="border-b-2 border-slate-800 pb-3 mb-4 text-center">
-          <h2 className="text-sm font-bold uppercase tracking-widest text-slate-600">
-            {schoolProfile.namaSekolah}
-          </h2>
-          <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase">
-            RENCANA PELAKSANAAN PEMBELAJARAN MINGGUAN (RPPM)
-          </h1>
-          <p className="text-[11px] text-slate-500 font-medium">
-            Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {currentRppm.semester} • Kelompok {currentRppm.kelompok} (Usia {currentRppm.kelompok === 'A' ? '4-5' : '5-6'} Th) • Guru Kelas: {classTeacherName}
-          </p>
+        <div className="mb-4 space-y-3">
+          <KopSurat />
+          <div className="text-center">
+            <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase underline">
+              RENCANA PELAKSANAAN PEMBELAJARAN MINGGUAN (RPPM)
+            </h1>
+            <p className="text-[11px] text-slate-600 font-medium mt-0.5">
+              Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {currentRppm.semester} • Kelompok {currentRppm.kelompok} (Usia {currentRppm.kelompok === 'A' ? '4-5' : '5-6'} Th) • Guru Kelas: {classTeacherName}
+            </p>
+          </div>
         </div>
 
         {/* Identity Grid */}
@@ -538,14 +539,12 @@ export const RppmView: React.FC<RppmViewProps> = ({
 
             <div ref={printContentRef} className="mt-6 space-y-5 font-sans print:mt-0">
               {/* Header Kop Surat */}
-              <div className="border-b-2 border-slate-800 pb-3 text-center">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-slate-600">
-                  {schoolProfile.namaSekolah}
-                </h2>
-                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase">
+              <KopSurat />
+              <div className="text-center">
+                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase underline">
                   RENCANA PELAKSANAAN PEMBELAJARAN MINGGUAN (RPPM)
                 </h1>
-                <p className="text-[11px] text-slate-600 font-medium">
+                <p className="text-[11px] text-slate-600 font-medium mt-0.5">
                   Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {currentRppm.semester} • Kelompok {currentRppm.kelompok} (Usia {currentRppm.kelompok === 'A' ? '4-5' : '5-6'} Th) • Guru Kelas: {classTeacherName}
                 </p>
               </div>

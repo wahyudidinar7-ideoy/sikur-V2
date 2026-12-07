@@ -20,6 +20,7 @@ import { ProtaItem, PromesItem, SchoolProfile, SemesterType, Teacher } from '../
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
+import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
 
 interface ProtaPromesViewProps {
@@ -314,16 +315,16 @@ export const ProtaPromesView: React.FC<ProtaPromesViewProps> = ({
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden print-container">
         
         {/* Printable Header Kop */}
-        <div className="hidden print:block border-b-2 border-slate-800 pb-3 mb-4 pt-2 px-6 text-center">
-          <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
-            {schoolProfile.namaSekolah}
-          </h2>
-          <h1 className="font-display font-extrabold text-base text-slate-900 uppercase">
-            {activeTab === 'prota' ? 'PROGRAM TAHUNAN (PROTA)' : `PROGRAM SEMESTER (PROMES) - ${selectedSemester.toUpperCase()}`}
-          </h1>
-          <p className="text-[11px] text-slate-500 font-medium">
-            Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {selectedSemester} • Kelompok {activeClass} • Guru Kelas: {classTeacherName}
-          </p>
+        <div className="hidden print:block mb-4 pt-2 px-6 space-y-3">
+          <KopSurat />
+          <div className="text-center">
+            <h1 className="font-display font-extrabold text-base text-slate-900 uppercase underline">
+              {activeTab === 'prota' ? 'PROGRAM TAHUNAN (PROTA)' : `PROGRAM SEMESTER (PROMES) - ${selectedSemester.toUpperCase()}`}
+            </h1>
+            <p className="text-[11px] text-slate-600 font-medium mt-0.5">
+              Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {selectedSemester} • Kelompok {activeClass} • Guru Kelas: {classTeacherName}
+            </p>
+          </div>
         </div>
         
         {/* TAB 1: PROTA */}
@@ -663,18 +664,13 @@ export const ProtaPromesView: React.FC<ProtaPromesViewProps> = ({
 
             <div ref={printContentRef} className="mt-6 space-y-5 font-sans print:mt-0">
               {/* Kop Surat */}
-              <div className="text-center border-b-2 border-slate-900 pb-3">
-                <h2 className="text-xs uppercase font-bold tracking-widest text-slate-600">
-                  {schoolProfile.namaSekolah}
-                </h2>
-                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase mt-0.5">
+              <KopSurat />
+              <div className="text-center">
+                <h1 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase underline">
                   {activeTab === 'prota'
                     ? `PROGRAM TAHUNAN (PROTA) - SEMESTER ${selectedSemester.toUpperCase()}`
                     : `PROGRAM SEMESTER (PROMES) - SEMESTER ${selectedSemester.toUpperCase()}`}
                 </h1>
-                <p className="text-[11px] text-slate-600 font-medium mt-0.5">
-                  {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota} • NPSN: {schoolProfile.npsn}
-                </p>
                 <p className="text-[11px] text-slate-700 font-semibold mt-0.5">
                   Tahun Ajaran {schoolProfile.tahunAjaran} • Kelompok {activeClass} • Guru Kelas: {classTeacherName}
                 </p>
