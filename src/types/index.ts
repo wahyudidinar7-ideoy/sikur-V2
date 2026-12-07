@@ -249,6 +249,7 @@ export interface RaportNarrative {
   refleksiGuru: string;
   saranOrangTua: string;
   tempatTanggalRapor: string;
+  fotoCapaian?: Partial<Record<keyof AssessmentRecord['ratings'], string>>;
   tandaTangan: {
     guruKelas: string;
     kepalaSekolah: string;

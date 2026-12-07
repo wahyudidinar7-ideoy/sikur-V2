@@ -84,7 +84,7 @@ function buildDefaultIndukRecord(
     namaWali: '',
     tanggalDiterima: schoolProfile.tanggalPenetapanBukuInduk || '14 Juli 2026',
     kelompokAwal: student.kelompok,
-    asalMasuk: 'Peserta Didik Baru (Dari Keluarga)',
+    asalMasuk: 'Murid Baru (Dari Keluarga)',
     riwayatKelompok:
       student.kelompok === 'B'
         ? `Kelompok A • Naik ke Kelompok B (${schoolProfile.tahunAjaran})`
@@ -255,11 +255,11 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
   const handleSaveEditModal = () => {
     if (!editStudentForm || !editIndukForm) return;
     if (!editStudentForm.namaLengkap.trim()) {
-      alert('Nama lengkap peserta didik wajib diisi.');
+      alert('Nama lengkap murid wajib diisi.');
       return;
     }
 
-    // Update Student record so Data Peserta Didik stays synced
+    // Update Student record so Data Murid stays synced
     const updatedStudents = students.map((s) =>
       s.id === editStudentForm.id ? editStudentForm : s
     );
@@ -312,7 +312,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
     return (
       <div className="bg-white p-8 rounded-3xl text-center border border-slate-200">
         <p className="text-slate-500 text-sm">
-          Belum ada Data Peserta Didik. Silakan tambahkan data siswa di menu Data Siswa &amp; Guru.
+          Belum ada Data Murid. Silakan tambahkan data siswa di menu Data Siswa &amp; Guru.
         </p>
       </div>
     );
@@ -335,7 +335,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
 
     return (
       <div className="space-y-8 font-sans text-slate-900 text-xs">
-        {/* HALAMAN 1: BUKU INDUK & RIWAYAT PESERTA DIDIK DI TK */}
+        {/* HALAMAN 1: BUKU INDUK & RIWAYAT MURID DI TK */}
         <div className="page-break bg-white rounded-3xl p-6 lg:p-8 border border-slate-200 space-y-5 print:border-none print:p-0">
           {/* Kop Surat Resmi */}
           <div className="border-b-2 border-slate-900 pb-3 text-center">
@@ -356,7 +356,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
 
           <div className="text-center">
             <h1 className="font-display font-extrabold text-base lg:text-lg uppercase tracking-wide text-slate-900 underline">
-              BUKU INDUK REGISTER PESERTA DIDIK PAUD / TK
+              BUKU INDUK REGISTER MURID PAUD / TK
             </h1>
             <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
               Nomor Induk Sekolah: <strong>{currentIndukRecord.nomorIndukSekolah}</strong> • NISN:{' '}
@@ -380,7 +380,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
             <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                  Nama Lengkap Peserta Didik
+                  Nama Lengkap Murid
                 </span>
                 <span className="font-display font-extrabold text-sm text-slate-900">
                   {activeStudent.namaLengkap}
@@ -405,17 +405,17 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                  Status Peserta Didik di Sekolah
+                  Status Murid di Sekolah
                 </span>
                 <span className="font-bold text-sky-800">{currentIndukRecord.statusAkhir}</span>
               </div>
             </div>
           </div>
 
-          {/* A. KETERANGAN PRIBADI PESERTA DIDIK */}
+          {/* A. KETERANGAN PRIBADI MURID */}
           <div className="break-inside-avoid">
             <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-800 mb-2 border-b border-slate-200 pb-1">
-              A. Keterangan Pribadi Peserta Didik (Sumber: Data Peserta Didik)
+              A. Keterangan Pribadi Murid (Sumber: Data Murid)
             </h3>
             <table className="w-full border-collapse border border-slate-300 text-xs">
               <tbody>
@@ -502,7 +502,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
           {/* B. KETERANGAN ORANG TUA / WALI */}
           <div className="break-inside-avoid">
             <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-800 mb-2 border-b border-slate-200 pb-1">
-              B. Keterangan Orang Tua / Wali Peserta Didik
+              B. Keterangan Orang Tua / Wali Murid
             </h3>
             <table className="w-full border-collapse border border-slate-300 text-xs">
               <tbody>
@@ -554,10 +554,10 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
             </table>
           </div>
 
-          {/* C. RIWAYAT PESERTA DIDIK DI SEKOLAH TK */}
+          {/* C. RIWAYAT MURID DI SEKOLAH TK */}
           <div className="break-inside-avoid">
             <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-800 mb-2 border-b border-slate-200 pb-1">
-              C. Riwayat Peserta Didik di Taman Kanak-Kanak (TK)
+              C. Riwayat Murid di Taman Kanak-Kanak (TK)
             </h3>
             <table className="w-full border-collapse border border-slate-300 text-xs">
               <tbody>
@@ -629,14 +629,14 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
           </div>
         </div>
 
-        {/* HALAMAN 2: LAMPIRAN HASIL PERKEMBANGAN AKHIR PESERTA DIDIK */}
+        {/* HALAMAN 2: LAMPIRAN HASIL PERKEMBANGAN AKHIR MURID */}
         <div className="bg-white rounded-3xl p-6 lg:p-8 border border-slate-200 space-y-5 print:border-none print:p-0">
           <div className="border-b-2 border-slate-900 pb-3 text-center">
             <p className="text-[11px] uppercase tracking-widest font-bold text-slate-600">
-              Lampiran Buku Induk Peserta Didik • {schoolProfile.namaSekolah}
+              Lampiran Buku Induk Murid • {schoolProfile.namaSekolah}
             </p>
             <h2 className="font-display font-extrabold text-base lg:text-lg text-slate-900 uppercase mt-0.5">
-              LAMPIRAN HASIL PERKEMBANGAN AKHIR PESERTA DIDIK
+              LAMPIRAN HASIL PERKEMBANGAN AKHIR MURID
             </h2>
             <p className="text-[11px] text-slate-600 font-medium">
               Nama: <strong>{activeStudent.namaLengkap}</strong> • No. Induk:{' '}
@@ -748,7 +748,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
 
           <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-[11px] break-inside-avoid print-exact-colors">
             <span className="font-bold text-emerald-950 block mb-0.5">
-              V. Catatan Kesimpulan Perkembangan Akhir Peserta Didik:
+              V. Catatan Kesimpulan Perkembangan Akhir Murid:
             </span>
             <p className="text-slate-700 italic leading-relaxed">"{perkembanganTambahan}"</p>
           </div>
@@ -764,7 +764,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
               <p className="font-bold underline text-slate-900">
                 {activeStudent.namaAyah || activeStudent.namaIbu || '( ............................ )'}
               </p>
-              <p className="text-[10px] text-slate-500">Orang Tua / Wali Peserta Didik</p>
+              <p className="text-[10px] text-slate-500">Orang Tua / Wali Murid</p>
             </div>
 
             <div>
@@ -794,7 +794,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
 
           {!isPreviewModal && (
             <div className="text-[10px] text-slate-400 text-right no-print">
-              Terhubung otomatis dengan Data Peserta Didik, Asesmen Harian &amp; Raport Akhir
+              Terhubung otomatis dengan Data Murid, Asesmen Harian &amp; Raport Akhir
             </div>
           )}
         </div>
@@ -816,7 +816,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
                 Buku Induk Siswa Otomatis &amp; Lampiran Perkembangan Akhir
               </h1>
               <p className="text-xs text-slate-500 font-medium">
-                Data otomatis terisi dari Data Peserta Didik, Asesmen Harian, dan Raport Akhir
+                Data otomatis terisi dari Data Murid, Asesmen Harian, dan Raport Akhir
               </p>
             </div>
           </div>
@@ -977,7 +977,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
                   <span>Pratinjau Buku Induk - {activeStudent.namaLengkap}</span>
                 </h3>
                 <span className="text-xs text-slate-500">
-                  Riwayat Peserta Didik TK &amp; Lampiran Hasil Perkembangan Akhir
+                  Riwayat Murid TK &amp; Lampiran Hasil Perkembangan Akhir
                 </span>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -1033,7 +1033,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
                     Edit &amp; Lengkapi Data Buku Induk Siswa
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Perubahan identitas utama otomatis tersinkron ke Data Peserta Didik
+                    Perubahan identitas utama otomatis tersinkron ke Data Murid
                   </p>
                 </div>
               </div>
@@ -1049,7 +1049,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
               {/* Section 1: Identitas Pribadi */}
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                 <h4 className="font-bold text-slate-800 uppercase text-[11px]">
-                  A. Identitas Pribadi Peserta Didik
+                  A. Identitas Pribadi Murid
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
@@ -1347,7 +1347,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
               {/* Section 3: Riwayat di TK */}
               <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-3">
                 <h4 className="font-bold text-emerald-950 uppercase text-[11px]">
-                  C. Riwayat Peserta Didik di Sekolah TK &amp; Perkembangan Akhir
+                  C. Riwayat Murid di Sekolah TK &amp; Perkembangan Akhir
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
@@ -1383,7 +1383,7 @@ export const BukuIndukView: React.FC<BukuIndukViewProps> = ({
                   </div>
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Asal Masuk Peserta Didik
+                      Asal Masuk Murid
                     </label>
                     <input
                       type="text"

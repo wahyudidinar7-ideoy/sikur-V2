@@ -358,7 +358,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
 
       <div className="text-center">
         <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
-          ASESMEN &amp; PENILAIAN AUTENTIK PESERTA DIDIK
+          ASESMEN &amp; PENILAIAN AUTENTIK MURID
         </h1>
         <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
           Kurikulum Merdeka PAUD • Tahun Ajaran {schoolProfile.tahunAjaran} • Semester{' '}
@@ -560,7 +560,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
             <tr>
               <th className="py-2 px-2 border border-slate-300 text-center w-9">No</th>
               <th className="py-2 px-2.5 border border-slate-300 text-left w-52">
-                Nama Lengkap Peserta Didik
+                Nama Lengkap Murid
               </th>
               <th className="py-2 px-2 border border-slate-300 text-center w-24">NISN</th>
               <th className="py-2 px-2 border border-slate-300 text-center">1. Agama &amp; Moral</th>

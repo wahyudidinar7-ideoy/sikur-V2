@@ -14,7 +14,9 @@ import {
   Smile,
   Heart,
   Loader2,
-  FileText
+  FileText,
+  Upload,
+  Trash2
 } from 'lucide-react';
 import { RaportNarrative, Student, AssessmentRecord, SchoolProfile, SemesterType, ClassType, Teacher } from '../types';
 import { generateRaportNarrativeFromAssessments } from '../utils/aiGenerator';
@@ -22,6 +24,71 @@ import { fireJoyfulConfetti } from '../utils/confetti';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
+
+type NarrativeFieldKey =
+  | 'narasiAgamaBudiPekerti'
+  | 'narasiJatiDiri'
+  | 'narasiLiterasiSteam'
+  | 'narasiMotorik'
+  | 'narasiSosialEmosional'
+  | 'narasiBahasa';
+
+const CAPAIAN_ASPECTS: {
+  key: keyof AssessmentRecord['ratings'];
+  narasiKey: NarrativeFieldKey;
+  title: string;
+  color: string;
+}[] = [
+  {
+    key: 'agamaBudiPekerti',
+    narasiKey: 'narasiAgamaBudiPekerti',
+    title: '1. Nilai Agama dan Budi Pekerti',
+    color: 'text-emerald-800',
+  },
+  {
+    key: 'jatiDiri',
+    narasiKey: 'narasiJatiDiri',
+    title: '2. Jati Diri (Kemandirian & Regulasi Diri)',
+    color: 'text-sky-800',
+  },
+  {
+    key: 'literasiSteam',
+    narasiKey: 'narasiLiterasiSteam',
+    title: '3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa & Seni (STEAM)',
+    color: 'text-purple-800',
+  },
+  {
+    key: 'motorik',
+    narasiKey: 'narasiMotorik',
+    title: '4. Keterampilan Fisik Motorik (Kasar & Halus)',
+    color: 'text-amber-900',
+  },
+  {
+    key: 'sosialEmosional',
+    narasiKey: 'narasiSosialEmosional',
+    title: '5. Sosial Emosional & Gotong Royong',
+    color: 'text-pink-800',
+  },
+  {
+    key: 'bahasa',
+    narasiKey: 'narasiBahasa',
+    title: '6. Kemampuan Bahasa & Komunikasi',
+    color: 'text-blue-800',
+  },
+];
+
+const createAvatarFallbackDataUrl = (student: Student): string => {
+  const initial = (student.namaPanggilan || student.namaLengkap || 'A').trim().charAt(0).toUpperCase();
+  const bg = student.jenisKelamin === 'Perempuan' ? '#FCE7F3' : '#E0F2FE';
+  const accent = student.jenisKelamin === 'Perempuan' ? '#DB2777' : '#0284C7';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+    <rect width="128" height="128" rx="20" fill="${bg}"/>
+    <circle cx="64" cy="48" r="22" fill="${accent}" opacity="0.88"/>
+    <path d="M26 112c0-21 17-34 38-34s38 13 38 34" fill="${accent}" opacity="0.88"/>
+    <text x="64" y="56" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#ffffff">${initial}</text>
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+};
 
 interface RaportViewProps {
   students: Student[];
@@ -202,9 +269,99 @@ export const RaportView: React.FC<RaportViewProps> = ({
       classTeacherName,
       principal.nama
     );
-    setFormData(auto);
+    setFormData({
+      ...auto,
+      fotoCapaian: formData?.fotoCapaian,
+    });
     setIsEditing(true);
     fireJoyfulConfetti();
+  };
+
+  const persistPhotoMapUpdate = (nextFotoCapaian: RaportNarrative['fotoCapaian']) => {
+    if (!formData) return;
+    const updatedRaport: RaportNarrative = {
+      ...formData,
+      fotoCapaian: nextFotoCapaian,
+      tandaTangan: {
+        guruKelas: classTeacherName,
+        kepalaSekolah: principal.nama,
+      },
+    };
+    setFormData(updatedRaport);
+
+    if (!isEditing) {
+      const exists = raportList.some(
+        (r) => r.studentId === updatedRaport.studentId && r.semester === updatedRaport.semester
+      );
+      const updatedList = exists
+        ? raportList.map((r) =>
+            r.studentId === updatedRaport.studentId && r.semester === updatedRaport.semester
+              ? updatedRaport
+              : r
+          )
+        : [...raportList, updatedRaport];
+      onSaveRaportList(updatedList);
+    }
+  };
+
+  const handleUploadCapaianPhoto = (
+    aspectKey: keyof AssessmentRecord['ratings'],
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !formData) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Mohon pilih file gambar (JPG, PNG, WEBP).');
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 640;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+        }
+        const optimizedUrl = ctx ? canvas.toDataURL('image/jpeg', 0.84) : result;
+        persistPhotoMapUpdate({
+          ...(formData.fotoCapaian || {}),
+          [aspectKey]: optimizedUrl,
+        });
+      };
+      img.onerror = () => {
+        persistPhotoMapUpdate({
+          ...(formData.fotoCapaian || {}),
+          [aspectKey]: result,
+        });
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleRemoveCapaianPhoto = (aspectKey: keyof AssessmentRecord['ratings']) => {
+    if (!formData?.fotoCapaian) return;
+    const nextMap = { ...formData.fotoCapaian };
+    delete nextMap[aspectKey];
+    persistPhotoMapUpdate(Object.keys(nextMap).length > 0 ? nextMap : undefined);
   };
 
   const handleDownloadPdf = async () => {
@@ -242,6 +399,31 @@ export const RaportView: React.FC<RaportViewProps> = ({
       </div>
     );
   }
+
+  const getAspectArtwork = (
+    student: Student,
+    aspectKey: keyof AssessmentRecord['ratings'],
+    raport: RaportNarrative
+  ): { src: string; fallbackSrc: string; caption: string; isArtwork: boolean } => {
+    const fallbackSrc = student.fotoUrl?.trim() || createAvatarFallbackDataUrl(student);
+    const uploadedUrl = raport.fotoCapaian?.[aspectKey]?.trim();
+
+    if (!uploadedUrl) {
+      return {
+        src: fallbackSrc,
+        fallbackSrc: createAvatarFallbackDataUrl(student),
+        caption: 'Avatar (Belum ada foto karya)',
+        isArtwork: false,
+      };
+    }
+
+    return {
+      src: uploadedUrl,
+      fallbackSrc,
+      caption: 'Foto Hasil Karya',
+      isArtwork: true,
+    };
+  };
 
   const getRaportForStudent = (student: Student): RaportNarrative => {
     const teacherName = getClassTeacherName(teachers, student.kelompok);
@@ -288,7 +470,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
           className="w-24 h-24 mx-auto rounded-full bg-white p-1 border-2 border-emerald-400 object-cover shadow-sm"
         />
         <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nama Lengkap Peserta Didik</span>
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nama Lengkap Murid</span>
           <span className="font-display font-extrabold text-lg text-slate-800 block mt-0.5">
             {student.namaLengkap}
           </span>
@@ -326,7 +508,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
             {schoolProfile.namaSekolah}
           </h2>
           <h1 className="font-display font-extrabold text-lg lg:text-xl text-slate-900 uppercase">
-            LAPORAN PERKEMBANGAN PESERTA DIDIK
+            LAPORAN PERKEMBANGAN MURID
           </h1>
           <p className="text-[11px] text-slate-500 font-medium">
             Semester {raport.semester} • Tahun Ajaran {raport.tahunAjaran} • NPSN: {schoolProfile.npsn}
@@ -360,19 +542,37 @@ export const RaportView: React.FC<RaportViewProps> = ({
             <span>I. Capaian Pembelajaran Kurikulum Merdeka PAUD</span>
           </h3>
 
-          {[
-            { title: '1. Nilai Agama dan Budi Pekerti', color: 'text-emerald-800', body: raport.narasiAgamaBudiPekerti },
-            { title: '2. Jati Diri (Kemandirian & Regulasi Diri)', color: 'text-sky-800', body: raport.narasiJatiDiri },
-            { title: '3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa & Seni (STEAM)', color: 'text-purple-800', body: raport.narasiLiterasiSteam },
-            { title: '4. Keterampilan Fisik Motorik (Kasar & Halus)', color: 'text-amber-900', body: raport.narasiMotorik },
-            { title: '5. Sosial Emosional & Gotong Royong', color: 'text-pink-800', body: raport.narasiSosialEmosional },
-            { title: '6. Kemampuan Bahasa & Komunikasi', color: 'text-blue-800', body: raport.narasiBahasa },
-          ].map((sec, i) => (
-            <div key={i} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1 break-inside-avoid">
-              <span className={`font-bold block text-xs ${sec.color}`}>{sec.title}</span>
-              <p className="text-slate-700 leading-relaxed text-justify">{sec.body}</p>
-            </div>
-          ))}
+          {CAPAIAN_ASPECTS.map((sec) => {
+            const media = getAspectArtwork(student, sec.key, raport);
+            return (
+              <div
+                key={sec.key}
+                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs break-inside-avoid flex flex-row items-start gap-3.5"
+              >
+                <div className="flex-1 min-w-0 space-y-1">
+                  <span className={`font-bold block text-xs ${sec.color}`}>{sec.title}</span>
+                  <p className="text-slate-700 leading-relaxed text-justify">{raport[sec.narasiKey]}</p>
+                </div>
+                <div className="w-24 shrink-0 text-center space-y-1">
+                  <img
+                    src={media.src}
+                    alt={media.caption}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== media.fallbackSrc) {
+                        e.currentTarget.src = media.fallbackSrc;
+                      }
+                    }}
+                    className={`w-24 h-24 rounded-xl object-cover border bg-white mx-auto ${
+                      media.isArtwork ? 'border-slate-300' : 'border-amber-200 p-1 bg-amber-50/60'
+                    }`}
+                  />
+                  <span className="text-[9px] text-slate-500 font-semibold leading-tight block">
+                    {media.caption}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* II. PROYEK P5 */}
@@ -608,7 +808,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
               className="w-24 h-24 mx-auto rounded-full bg-white p-1 border-2 border-emerald-400 object-cover shadow-sm"
             />
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nama Lengkap Peserta Didik</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nama Lengkap Murid</span>
               <span className="font-display font-extrabold text-lg text-slate-800 block mt-0.5">
                 {activeStudent.namaLengkap}
               </span>
@@ -643,7 +843,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
               {schoolProfile.namaSekolah}
             </h2>
             <h1 className="font-display font-extrabold text-lg lg:text-xl text-slate-900 uppercase">
-              LAPORAN PERKEMBANGAN PESERTA DIDIK
+              LAPORAN PERKEMBANGAN MURID
             </h1>
             <p className="text-[11px] text-slate-500 font-medium">
               Semester {formData.semester} • Tahun Ajaran {formData.tahunAjaran} • NPSN: {schoolProfile.npsn}
@@ -677,119 +877,70 @@ export const RaportView: React.FC<RaportViewProps> = ({
               <span>I. Capaian Pembelajaran Kurikulum Merdeka PAUD</span>
             </h3>
 
-            {/* Aspek 1: Nilai Agama & Budi Pekerti */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-              <span className="font-bold text-emerald-800 block text-xs">
-                1. Nilai Agama dan Budi Pekerti
-              </span>
-              {isEditing ? (
-                <textarea
-                  rows={3}
-                  value={formData.narasiAgamaBudiPekerti}
-                  onChange={(e) => setFormData({ ...formData, narasiAgamaBudiPekerti: e.target.value })}
-                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
-                />
-              ) : (
-                <p className="text-slate-700 leading-relaxed text-justify">
-                  {formData.narasiAgamaBudiPekerti}
-                </p>
-              )}
-            </div>
-
-            {/* Aspek 2: Jati Diri */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-              <span className="font-bold text-sky-800 block text-xs">
-                2. Jati Diri (Kemandirian & Regulasi Diri)
-              </span>
-              {isEditing ? (
-                <textarea
-                  rows={3}
-                  value={formData.narasiJatiDiri}
-                  onChange={(e) => setFormData({ ...formData, narasiJatiDiri: e.target.value })}
-                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
-                />
-              ) : (
-                <p className="text-slate-700 leading-relaxed text-justify">
-                  {formData.narasiJatiDiri}
-                </p>
-              )}
-            </div>
-
-            {/* Aspek 3: Dasar Literasi & STEAM */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-              <span className="font-bold text-purple-800 block text-xs">
-                3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa & Seni (STEAM)
-              </span>
-              {isEditing ? (
-                <textarea
-                  rows={3}
-                  value={formData.narasiLiterasiSteam}
-                  onChange={(e) => setFormData({ ...formData, narasiLiterasiSteam: e.target.value })}
-                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
-                />
-              ) : (
-                <p className="text-slate-700 leading-relaxed text-justify">
-                  {formData.narasiLiterasiSteam}
-                </p>
-              )}
-            </div>
-
-            {/* Aspek 4: Keterampilan Motorik */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-              <span className="font-bold text-amber-900 block text-xs">
-                4. Keterampilan Fisik Motorik (Kasar & Halus)
-              </span>
-              {isEditing ? (
-                <textarea
-                  rows={3}
-                  value={formData.narasiMotorik}
-                  onChange={(e) => setFormData({ ...formData, narasiMotorik: e.target.value })}
-                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
-                />
-              ) : (
-                <p className="text-slate-700 leading-relaxed text-justify">
-                  {formData.narasiMotorik}
-                </p>
-              )}
-            </div>
-
-            {/* Aspek 5: Sosial Emosional */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-              <span className="font-bold text-pink-800 block text-xs">
-                5. Sosial Emosional & Gotong Royong
-              </span>
-              {isEditing ? (
-                <textarea
-                  rows={3}
-                  value={formData.narasiSosialEmosional}
-                  onChange={(e) => setFormData({ ...formData, narasiSosialEmosional: e.target.value })}
-                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
-                />
-              ) : (
-                <p className="text-slate-700 leading-relaxed text-justify">
-                  {formData.narasiSosialEmosional}
-                </p>
-              )}
-            </div>
-
-            {/* Aspek 6: Bahasa */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-              <span className="font-bold text-blue-800 block text-xs">
-                6. Kemampuan Bahasa & Komunikasi
-              </span>
-              {isEditing ? (
-                <textarea
-                  rows={3}
-                  value={formData.narasiBahasa}
-                  onChange={(e) => setFormData({ ...formData, narasiBahasa: e.target.value })}
-                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
-                />
-              ) : (
-                <p className="text-slate-700 leading-relaxed text-justify">
-                  {formData.narasiBahasa}
-                </p>
-              )}
-            </div>
+            {CAPAIAN_ASPECTS.map((sec) => {
+              const media = getAspectArtwork(activeStudent, sec.key, formData);
+              return (
+                <div
+                  key={sec.key}
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row items-start gap-4"
+                >
+                  <div className="flex-1 min-w-0 space-y-1.5 w-full">
+                    <span className={`font-bold block text-xs ${sec.color}`}>{sec.title}</span>
+                    {isEditing ? (
+                      <textarea
+                        rows={3}
+                        value={formData[sec.narasiKey]}
+                        onChange={(e) => setFormData({ ...formData, [sec.narasiKey]: e.target.value })}
+                        className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
+                      />
+                    ) : (
+                      <p className="text-slate-700 leading-relaxed text-justify">
+                        {formData[sec.narasiKey]}
+                      </p>
+                    )}
+                  </div>
+                  <div className="w-28 shrink-0 text-center space-y-1.5 self-center sm:self-start">
+                    <img
+                      src={media.src}
+                      alt={media.caption}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== media.fallbackSrc) {
+                          e.currentTarget.src = media.fallbackSrc;
+                        }
+                      }}
+                      className={`w-24 h-24 rounded-xl object-cover border bg-white mx-auto shadow-2xs ${
+                        media.isArtwork ? 'border-slate-300' : 'border-amber-200 p-1 bg-amber-50/60'
+                      }`}
+                    />
+                    <span className="text-[10px] text-slate-500 font-semibold leading-tight block">
+                      {media.caption}
+                    </span>
+                    <div className="no-print flex items-center justify-center gap-1 pt-0.5">
+                      <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] inline-flex items-center gap-1 shadow-2xs transition-colors">
+                        <Upload className="w-3 h-3" />
+                        <span>{media.isArtwork ? 'Ganti' : 'Upload Foto'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleUploadCapaianPhoto(sec.key, e)}
+                          className="hidden"
+                        />
+                      </label>
+                      {media.isArtwork && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCapaianPhoto(sec.key)}
+                          title="Hapus foto hasil karya"
+                          className="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* II. PROYEK PROFIL PELAJAR PANCASILA (P5) */}

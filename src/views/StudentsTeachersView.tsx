@@ -1132,7 +1132,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 no-print">
               <div>
                 <h3 className="font-display font-bold text-lg text-slate-800">
-                  Pratinjau & Cetak Daftar Peserta Didik
+                  Pratinjau & Cetak Daftar Murid
                 </h3>
                 <span className="text-xs text-slate-500">
                   Format buku induk / daftar siswa resmi {schoolProfile.namaSekolah}
@@ -1193,7 +1193,7 @@ export const StudentsTeachersView: React.FC<StudentsTeachersViewProps> = ({
 
               <div className="text-center">
                 <h1 className="font-display font-extrabold text-base uppercase tracking-wide text-slate-900 underline">
-                  DAFTAR DATA PESERTA DIDIK
+                  DAFTAR DATA MURID
                 </h1>
                 <p className="text-xs text-slate-600 mt-1">
                   Tahun Ajaran {schoolProfile.tahunAjaran} • Semester {schoolProfile.semesterAktif} •{' '}
