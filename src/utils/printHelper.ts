@@ -4,6 +4,8 @@ import { jsPDF } from 'jspdf';
 export interface PrintOptions {
   title?: string;
   orientation?: 'portrait' | 'landscape' | 'auto';
+  paperSize?: 'a4' | 'f4';
+  marginMm?: number;
 }
 
 const FALLBACK_PIXEL_DATA_URL =
@@ -201,20 +203,22 @@ function appendSmartCanvasPagesToPdf(
   canvas: HTMLCanvasElement,
   cutPointsCanvas: number[],
   isFirstPageRef: { value: boolean },
-  marginMm = 10
+  marginMm = 10,
+  centerSinglePageVertically = false
 ): void {
   const pageWidthMm = pdf.internal.pageSize.getWidth();
+  const pageHeightMm = pdf.internal.pageSize.getHeight();
   const printableWidthMm = pageWidthMm - marginMm * 2;
+  const printableHeightMm = pageHeightMm - marginMm * 2;
   const pxPerMm = canvas.width / printableWidthMm;
 
-  for (let i = 0; i < cutPointsCanvas.length - 1; i++) {
-    const startY = cutPointsCanvas[i];
-    const endY = cutPointsCanvas[i + 1];
-    const sliceHeightPx = endY - startY;
+  const validSlices = cutPointsCanvas
+    .slice(0, -1)
+    .map((startY, i) => ({ startY, endY: cutPointsCanvas[i + 1], index: i }))
+    .filter((s) => !(s.endY - s.startY < 8 && s.index > 0));
 
-    // Abaikan sisa whitespace tipis di akhir dokumen (< 8px)
-    if (sliceHeightPx < 8 && i > 0) continue;
-
+  for (const slice of validSlices) {
+    const sliceHeightPx = slice.endY - slice.startY;
     const sliceCanvas = document.createElement('canvas');
     sliceCanvas.width = canvas.width;
     sliceCanvas.height = sliceHeightPx;
@@ -226,7 +230,7 @@ function appendSmartCanvasPagesToPdf(
       ctx.drawImage(
         canvas,
         0,
-        startY,
+        slice.startY,
         canvas.width,
         sliceHeightPx,
         0,
@@ -237,6 +241,10 @@ function appendSmartCanvasPagesToPdf(
     }
 
     const sliceHeightMm = sliceHeightPx / pxPerMm;
+    const topMm =
+      centerSinglePageVertically && validSlices.length === 1 && sliceHeightMm < printableHeightMm
+        ? marginMm + (printableHeightMm - sliceHeightMm) / 2
+        : marginMm;
     const imgData = sliceCanvas.toDataURL('image/jpeg', 0.94);
 
     if (!isFirstPageRef.value) {
@@ -248,7 +256,7 @@ function appendSmartCanvasPagesToPdf(
       imgData,
       'JPEG',
       marginMm,
-      marginMm,
+      topMm,
       printableWidthMm,
       sliceHeightMm,
       undefined,
@@ -303,21 +311,25 @@ function prepareOffscreenStage(
   return { stage, clone };
 }
 
-/**
- * Menghasilkan file PDF langsung dari konten pratinjau tanpa terpotong dan mengunduhnya ke perangkat pengguna.
- */
-export async function downloadElementAsPdf(
-  element: HTMLElement | null,
-  options: PrintOptions = {}
-): Promise<void> {
-  if (!element) return;
-
+async function buildPdfDocument(
+  element: HTMLElement,
+  options: PrintOptions = {},
+  autoPrint = false
+): Promise<{ pdf: jsPDF; fileName: string }> {
   const fileName = sanitizeFileName(
     options.title || document.title || 'Dokumen_SI_Kurikulum_TK_Ceria',
     '.pdf'
   );
   const orientation = options.orientation === 'landscape' ? 'landscape' : 'portrait';
-  const baseWidthPx = orientation === 'landscape' ? 1123 : 794;
+  const paperSize = options.paperSize === 'f4' ? 'f4' : 'a4';
+  const baseWidthPx =
+    orientation === 'landscape'
+      ? paperSize === 'f4'
+        ? 1247
+        : 1123
+      : paperSize === 'f4'
+      ? 813
+      : 794;
 
   const { stage, clone } = prepareOffscreenStage(element, baseWidthPx);
 
@@ -335,11 +347,11 @@ export async function downloadElementAsPdf(
     const pdf = new jsPDF({
       orientation: orientation === 'landscape' ? 'l' : 'p',
       unit: 'mm',
-      format: 'a4',
+      format: paperSize === 'f4' ? [215, 330] : 'a4',
       compress: true,
     });
 
-    const marginMm = 10;
+    const marginMm = options.marginMm ?? (paperSize === 'f4' ? 14 : 10);
     const printableWidthMm = pdf.internal.pageSize.getWidth() - marginMm * 2;
     const printableHeightMm = pdf.internal.pageSize.getHeight() - marginMm * 2;
 
@@ -347,11 +359,34 @@ export async function downloadElementAsPdf(
     const hasBatchPageBreaks = Boolean(clone.querySelector(':scope > .page-break'));
 
     const captureBlock = async (target: HTMLElement) => {
-      // Beri padding tipis agar border luar kartu/tabel tidak terpotong 1px
-      const prevPadding = target.style.padding;
-      if (!prevPadding) {
-        target.style.padding = '4px';
-        target.style.boxSizing = 'border-box';
+      const coverSheet = target.classList.contains('cover-page-sheet')
+        ? target
+        : target.querySelector<HTMLElement>(':scope > .cover-page-sheet') ||
+          (target.children.length === 1 &&
+          target.firstElementChild?.classList.contains('cover-page-sheet')
+            ? (target.firstElementChild as HTMLElement)
+            : null);
+
+      if (coverSheet) {
+        stage.style.padding = '0px';
+        target.style.padding = '0px';
+        target.style.margin = '0px';
+        target.style.width = '100%';
+        const preRect = target.getBoundingClientRect();
+        const coverW = Math.max(1, Math.ceil(preRect.width));
+        const coverTargetHeight = Math.floor(coverW * (printableHeightMm / printableWidthMm) * 0.98);
+        coverSheet.style.width = '100%';
+        coverSheet.style.maxWidth = '100%';
+        coverSheet.style.minHeight = `${coverTargetHeight}px`;
+        coverSheet.style.height = `${coverTargetHeight}px`;
+        coverSheet.style.margin = '0 auto';
+        await waitForFontsAndLayout();
+      } else {
+        const prevPadding = target.style.padding;
+        if (!prevPadding) {
+          target.style.padding = '4px';
+          target.style.boxSizing = 'border-box';
+        }
       }
 
       const rect = target.getBoundingClientRect();
@@ -371,16 +406,25 @@ export async function downloadElementAsPdf(
         },
       });
 
-      const cutPoints = computeSmartCanvasBreaks(
-        canvas.height,
-        cssWidth,
-        cssHeight,
-        printableWidthMm,
-        printableHeightMm,
-        atomicBlocks
-      );
+      const cutPoints = coverSheet
+        ? [0, canvas.height]
+        : computeSmartCanvasBreaks(
+            canvas.height,
+            cssWidth,
+            cssHeight,
+            printableWidthMm,
+            printableHeightMm,
+            atomicBlocks
+          );
 
-      appendSmartCanvasPagesToPdf(pdf, canvas, cutPoints, isFirstPageRef, marginMm);
+      appendSmartCanvasPagesToPdf(
+        pdf,
+        canvas,
+        cutPoints,
+        isFirstPageRef,
+        marginMm,
+        Boolean(coverSheet)
+      );
     };
 
     if (hasBatchPageBreaks) {
@@ -395,10 +439,281 @@ export async function downloadElementAsPdf(
       await captureBlock(clone);
     }
 
-    pdf.save(fileName);
+    if (autoPrint) {
+      pdf.autoPrint({ variant: 'non-conform' });
+    }
+
+    return { pdf, fileName };
   } finally {
     stage.remove();
   }
+}
+
+/**
+ * Menghasilkan file PDF langsung dari konten pratinjau tanpa terpotong dan mengunduhnya ke perangkat pengguna.
+ */
+export async function downloadElementAsPdf(
+  element: HTMLElement | null,
+  options: PrintOptions = {}
+): Promise<void> {
+  if (!element) return;
+  const { pdf, fileName } = await buildPdfDocument(element, options, false);
+  pdf.save(fileName);
+}
+
+export interface PrintDirectResult {
+  printed: boolean;
+  fallbackPdfUrl?: string;
+  fileName?: string;
+}
+
+function buildPrintPageStyleCss(options: PrintOptions): string {
+  const orientation = options.orientation === 'landscape' ? 'landscape' : 'portrait';
+  const paperSize = options.paperSize === 'f4' ? 'f4' : 'a4';
+  const marginMm = options.marginMm ?? (paperSize === 'f4' ? 15 : 10);
+
+  const pageSizeDirective =
+    paperSize === 'f4'
+      ? orientation === 'landscape'
+        ? '330mm 215mm'
+        : '215mm 330mm'
+      : orientation === 'landscape'
+      ? '297mm 210mm'
+      : '210mm 297mm';
+
+  const pageHeightMm =
+    paperSize === 'f4'
+      ? orientation === 'landscape'
+        ? 215
+        : 330
+      : orientation === 'landscape'
+      ? 210
+      : 297;
+  const coverHeightMm = Math.max(120, pageHeightMm - marginMm * 2 - 4);
+
+  return `
+    @page {
+      size: ${pageSizeDirective};
+      margin: ${marginMm}mm;
+    }
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .page-break {
+        page-break-after: always !important;
+        break-after: page !important;
+        border: none !important;
+        padding-bottom: 0 !important;
+      }
+      .cover-page-sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: ${coverHeightMm}mm !important;
+        height: ${coverHeightMm}mm !important;
+        margin: 0 auto !important;
+        box-shadow: none !important;
+        box-sizing: border-box !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .overflow-x-auto, .overflow-y-auto {
+        overflow: visible !important;
+        max-height: none !important;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  `;
+}
+
+/**
+ * Mencetak langsung elemen pratinjau ke printer dengan ukuran kertas F4/A4 yang presisi.
+ * Jika browser/sandbox iframe memblokir dialog print JS, otomatis menyiapkan PDF siap-cetak (autoPrint)
+ * agar tetap bisa dicetak langsung dari penampil PDF bawaan browser.
+ */
+export async function printElementNow(
+  element: HTMLElement | null,
+  options: PrintOptions = {}
+): Promise<PrintDirectResult> {
+  if (!element) return { printed: false };
+
+  const paperSize = options.paperSize === 'f4' ? 'f4' : 'a4';
+  const orientation = options.orientation === 'landscape' ? 'landscape' : 'portrait';
+  const iframeWidthPx =
+    orientation === 'landscape'
+      ? paperSize === 'f4'
+        ? 1247
+        : 1123
+      : paperSize === 'f4'
+      ? 813
+      : 794;
+
+  const printFrame = document.createElement('iframe');
+  printFrame.setAttribute('aria-hidden', 'true');
+  printFrame.style.position = 'fixed';
+  printFrame.style.left = '-10000px';
+  printFrame.style.top = '0';
+  printFrame.style.width = `${iframeWidthPx}px`;
+  printFrame.style.height = '1120px';
+  printFrame.style.border = '0';
+  printFrame.style.opacity = '0';
+  printFrame.style.pointerEvents = 'none';
+  document.body.appendChild(printFrame);
+
+  const cleanupFrame = () => {
+    if (printFrame.parentNode) {
+      printFrame.parentNode.removeChild(printFrame);
+    }
+  };
+
+  try {
+    const frameDoc = printFrame.contentDocument;
+    const frameWin = printFrame.contentWindow;
+    if (frameDoc && frameWin) {
+      const headStylesHtml = Array.from(
+        document.head.querySelectorAll('style, link[rel="stylesheet"]')
+      )
+        .map((node) => {
+          if (node.tagName.toLowerCase() === 'link') {
+            const linkEl = node as HTMLLinkElement;
+            return `<link rel="stylesheet" href="${linkEl.href}" />`;
+          }
+          return `<style>${node.textContent || ''}</style>`;
+        })
+        .join('\n');
+
+      const clone = element.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+      clone.querySelectorAll<HTMLElement>('.overflow-x-auto, .overflow-y-auto').forEach((el) => {
+        el.style.overflow = 'visible';
+        el.style.maxHeight = 'none';
+      });
+      await inlineCloneImages(clone);
+
+      const safeTitle = (options.title || document.title || 'Dokumen Cetak').replace(/[<>]/g, '');
+      const printPageCss = buildPrintPageStyleCss(options);
+
+      frameDoc.open();
+      frameDoc.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${safeTitle}</title>
+  ${headStylesHtml}
+  <style>${printPageCss}</style>
+</head>
+<body class="bg-white text-slate-900">
+  ${clone.outerHTML}
+</body>
+</html>`);
+      frameDoc.close();
+
+      // Tunggu stylesheet eksternal & font termuat di iframe cetak
+      await new Promise<void>((resolve) => {
+        const links = Array.from(frameDoc.querySelectorAll('link[rel="stylesheet"]'));
+        if (links.length === 0) {
+          resolve();
+          return;
+        }
+        let settled = 0;
+        const done = () => {
+          settled += 1;
+          if (settled >= links.length) resolve();
+        };
+        links.forEach((lnk) => {
+          lnk.addEventListener('load', done, { once: true });
+          lnk.addEventListener('error', done, { once: true });
+        });
+        setTimeout(resolve, 1200);
+      });
+
+      if (frameDoc.fonts && frameDoc.fonts.ready) {
+        await Promise.race([
+          frameDoc.fonts.ready,
+          new Promise<void>((resolve) => setTimeout(resolve, 800)),
+        ]);
+      }
+
+      let framePrintOpened = false;
+      const onFrameBeforePrint = () => {
+        framePrintOpened = true;
+      };
+      const onFrameAfterPrint = () => {
+        setTimeout(cleanupFrame, 300);
+      };
+      frameWin.addEventListener('beforeprint', onFrameBeforePrint, { once: true });
+      frameWin.addEventListener('afterprint', onFrameAfterPrint, { once: true });
+
+      try {
+        frameWin.focus();
+        frameWin.print();
+      } catch {
+        framePrintOpened = false;
+      }
+
+      if (framePrintOpened) {
+        setTimeout(cleanupFrame, 60000);
+        return { printed: true };
+      }
+
+      cleanupFrame();
+    } else {
+      cleanupFrame();
+    }
+  } catch {
+    cleanupFrame();
+  }
+
+  // Fallback lapis 2: coba window.print() langsung pada jendela utama dengan CSS @page F4/A4 sementara
+  const dynamicStyle = document.createElement('style');
+  dynamicStyle.setAttribute('data-dynamic-print-page', 'true');
+  dynamicStyle.textContent = buildPrintPageStyleCss(options);
+  document.head.appendChild(dynamicStyle);
+
+  let mainPrintOpened = false;
+  const onMainBeforePrint = () => {
+    mainPrintOpened = true;
+  };
+  const cleanupMainStyle = () => {
+    if (dynamicStyle.parentNode) {
+      dynamicStyle.parentNode.removeChild(dynamicStyle);
+    }
+  };
+  window.addEventListener('beforeprint', onMainBeforePrint, { once: true });
+  window.addEventListener('afterprint', cleanupMainStyle, { once: true });
+
+  try {
+    window.focus();
+    window.print();
+  } catch {
+    mainPrintOpened = false;
+  }
+
+  if (mainPrintOpened) {
+    setTimeout(cleanupMainStyle, 60000);
+    return { printed: true };
+  }
+  cleanupMainStyle();
+
+  // Fallback lapis 3: lingkungan preview iframe memblokir dialog print JS -> hasilkan PDF autoPrint
+  const { pdf, fileName } = await buildPdfDocument(element, options, true);
+  const blobUrl = String(pdf.output('bloburl'));
+  return {
+    printed: false,
+    fallbackPdfUrl: blobUrl,
+    fileName,
+  };
 }
 
 /* ============================================================================
@@ -673,7 +988,15 @@ export async function downloadElementAsWord(
   const rawTitle = options.title || document.title || 'Dokumen_SI_Kurikulum_TK_Ceria';
   const fileName = sanitizeFileName(rawTitle, '.doc');
   const orientation = options.orientation === 'landscape' ? 'landscape' : 'portrait';
-  const renderWidthPx = orientation === 'landscape' ? 1050 : 760;
+  const paperSize = options.paperSize === 'f4' ? 'f4' : 'a4';
+  const renderWidthPx =
+    orientation === 'landscape'
+      ? paperSize === 'f4'
+        ? 1180
+        : 1050
+      : paperSize === 'f4'
+      ? 780
+      : 760;
 
   const { stage, clone } = prepareOffscreenStage(element, renderWidthPx);
 
@@ -706,7 +1029,11 @@ export async function downloadElementAsWord(
     clone.removeAttribute('class');
 
     const pageSizeCss =
-      orientation === 'landscape'
+      paperSize === 'f4'
+        ? orientation === 'landscape'
+          ? 'size: 33.0cm 21.5cm; mso-page-orientation: landscape; margin: 1.5cm 1.5cm 1.5cm 1.5cm;'
+          : 'size: 21.5cm 33.0cm; mso-page-orientation: portrait; margin: 1.5cm 1.5cm 1.5cm 1.5cm;'
+        : orientation === 'landscape'
         ? 'size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.4cm 1.4cm 1.4cm 1.4cm;'
         : 'size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.5cm 1.5cm 1.5cm 1.5cm;';
 

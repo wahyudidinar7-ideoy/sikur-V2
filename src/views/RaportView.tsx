@@ -16,14 +16,15 @@ import {
   Loader2,
   FileText,
   Upload,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { RaportNarrative, Student, AssessmentRecord, SchoolProfile, SemesterType, ClassType, Teacher } from '../types';
 import { generateRaportNarrativeFromAssessments } from '../utils/aiGenerator';
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
-import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
+import { downloadElementAsPdf, downloadElementAsWord, printElementNow } from '../utils/printHelper';
 
 type NarrativeFieldKey =
   | 'narasiAgamaBudiPekerti'
@@ -115,9 +116,12 @@ export const RaportView: React.FC<RaportViewProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [showCoverPreview, setShowCoverPreview] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState<false | 'single' | 'batch'>(false);
+  const [paperSize, setPaperSize] = useState<'f4' | 'a4'>('f4');
   const [showTanggalModal, setShowTanggalModal] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
+  const [printFallbackPdf, setPrintFallbackPdf] = useState<{ url: string; fileName: string } | null>(null);
   const printContentRef = useRef<HTMLDivElement>(null);
 
   const activeStudent = students.find(s => s.id === selectedStudentId) || classStudents[0];
@@ -365,30 +369,71 @@ export const RaportView: React.FC<RaportViewProps> = ({
   };
 
   const handleDownloadPdf = async () => {
-    if (isDownloadingPdf || isDownloadingWord) return;
+    if (isDownloadingPdf || isDownloadingWord || isPrinting) return;
     setIsDownloadingPdf(true);
     try {
       const title =
         showPrintModal === 'batch'
           ? `Raport_Kelas_${activeClass}_Semester_${selectedSemester}`
           : `Raport_${activeStudent?.namaLengkap || 'Siswa'}_Semester_${selectedSemester}`;
-      await downloadElementAsPdf(printContentRef.current, { title });
+      await downloadElementAsPdf(printContentRef.current, {
+        title,
+        paperSize,
+        marginMm: paperSize === 'f4' ? 15 : 10,
+      });
     } finally {
       setIsDownloadingPdf(false);
     }
   };
 
   const handleDownloadWord = async () => {
-    if (isDownloadingPdf || isDownloadingWord) return;
+    if (isDownloadingPdf || isDownloadingWord || isPrinting) return;
     setIsDownloadingWord(true);
     try {
       const title =
         showPrintModal === 'batch'
           ? `Raport_Kelas_${activeClass}_Semester_${selectedSemester}`
           : `Raport_${activeStudent?.namaLengkap || 'Siswa'}_Semester_${selectedSemester}`;
-      await downloadElementAsWord(printContentRef.current, { title });
+      await downloadElementAsWord(printContentRef.current, {
+        title,
+        paperSize,
+      });
     } finally {
       setIsDownloadingWord(false);
+    }
+  };
+
+  const closePrintFallbackPdf = () => {
+    if (printFallbackPdf?.url) {
+      URL.revokeObjectURL(printFallbackPdf.url);
+    }
+    setPrintFallbackPdf(null);
+  };
+
+  const handlePrintToPrinter = async () => {
+    if (isPrinting || isDownloadingPdf || isDownloadingWord) return;
+    setIsPrinting(true);
+    try {
+      const title =
+        showPrintModal === 'batch'
+          ? `Raport_Kelas_${activeClass}_Semester_${selectedSemester}`
+          : `Raport_${activeStudent?.namaLengkap || 'Siswa'}_Semester_${selectedSemester}`;
+      const result = await printElementNow(printContentRef.current, {
+        title,
+        paperSize,
+        marginMm: paperSize === 'f4' ? 15 : 10,
+      });
+      if (!result.printed && result.fallbackPdfUrl) {
+        if (printFallbackPdf?.url) {
+          URL.revokeObjectURL(printFallbackPdf.url);
+        }
+        setPrintFallbackPdf({
+          url: result.fallbackPdfUrl,
+          fileName: result.fileName || `${title}.pdf`,
+        });
+      }
+    } finally {
+      setIsPrinting(false);
     }
   };
 
@@ -449,47 +494,60 @@ export const RaportView: React.FC<RaportViewProps> = ({
   };
 
   const renderCoverSheet = (student: Student) => (
-    <div className="bg-white rounded-3xl p-8 lg:p-12 border-2 border-amber-300 shadow-sm max-w-2xl mx-auto text-center space-y-8 print:shadow-none print:max-w-full">
-      <div className="text-center pt-6">
-        <span className="text-6xl filter drop-shadow-sm block mb-4">🌈</span>
-        <h3 className="text-xs uppercase font-bold tracking-widest text-slate-500">
-          KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI
+    <div
+      className={`cover-page-sheet bg-white rounded-3xl p-10 sm:p-12 border-2 border-amber-300 shadow-sm w-full mx-auto text-center flex flex-col items-center justify-between print:shadow-none print:max-w-full ${
+        paperSize === 'f4' ? 'max-w-[720px] min-h-[1000px]' : 'max-w-[700px] min-h-[920px]'
+      }`}
+    >
+      <div className="w-full flex flex-col items-center text-center gap-2.5 pt-2">
+        <span className="text-6xl filter drop-shadow-sm block leading-none mb-2">🌈</span>
+        <h3 className="text-[10.5px] sm:text-[11px] uppercase font-bold tracking-[0.06em] text-slate-600 leading-normal whitespace-nowrap">
+          KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH (KEMENDIKDASMEN)
         </h3>
-        <h1 className="font-display font-extrabold text-2xl lg:text-3xl text-slate-900 mt-2 uppercase tracking-wide">
+        <h1 className="font-display font-extrabold text-lg sm:text-[20px] text-slate-900 uppercase tracking-[0.02em] leading-[1.35] mt-2 whitespace-nowrap">
           LAPORAN CAPAIAN PEMBELAJARAN
         </h1>
-        <h2 className="font-display font-bold text-lg text-emerald-700 uppercase">
+        <h2 className="font-display font-bold text-sm sm:text-[15px] text-emerald-700 uppercase tracking-[0.02em] leading-[1.4] mt-1 whitespace-nowrap">
           TAMAN KANAK-KANAK (PAUD MERDEKA)
         </h2>
       </div>
 
-      <div className="my-8 p-6 rounded-3xl bg-amber-50/80 border-2 border-dashed border-amber-300 max-w-md mx-auto space-y-4 print-exact-colors">
+      <div className="my-8 p-7 sm:p-8 rounded-3xl bg-amber-50/80 border-2 border-dashed border-amber-300 w-full max-w-md mx-auto space-y-4 print-exact-colors">
         <img
           src={student.fotoUrl}
           alt={student.namaLengkap}
-          className="w-24 h-24 mx-auto rounded-full bg-white p-1 border-2 border-emerald-400 object-cover shadow-sm"
+          className="w-28 h-28 mx-auto rounded-full bg-white p-1 border-2 border-emerald-400 object-cover shadow-sm"
         />
         <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nama Lengkap Murid</span>
-          <span className="font-display font-extrabold text-lg text-slate-800 block mt-0.5">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+            Nama Lengkap Murid
+          </span>
+          <span className="font-display font-extrabold text-lg text-slate-800 block mt-0.5 leading-snug">
             {student.namaLengkap}
           </span>
         </div>
         <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nomor Induk Siswa Nasional (NISN)</span>
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+            Nomor Induk Siswa Nasional (NISN)
+          </span>
           <span className="font-bold text-sm text-slate-700 block mt-0.5">
             {student.nisn}
           </span>
         </div>
         <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Kelompok Belajar</span>
-          <span className="font-bold text-xs text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full inline-block mt-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+            Kelompok Belajar
+          </span>
+          <span
+            data-word-badge="true"
+            className="font-bold text-xs text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full inline-block mt-1"
+          >
             Kelompok {student.kelompok} (Usia {student.kelompok === 'A' ? '4-5 Tahun' : '5-6 Tahun'})
           </span>
         </div>
       </div>
 
-      <div className="pt-8 border-t border-slate-200 text-xs text-slate-600">
+      <div className="w-full max-w-md mx-auto pt-6 pb-2 border-t border-slate-200 text-xs text-slate-600 space-y-1">
         <p className="font-bold text-slate-800 uppercase">{schoolProfile.namaSekolah}</p>
         <p>{schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota}</p>
         <p className="mt-1 font-semibold text-emerald-700">Tahun Ajaran {schoolProfile.tahunAjaran}</p>
@@ -683,6 +741,17 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
   return (
     <>
+    <style>
+      {`@media print {
+        @page { size: ${paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm'}; margin: 15mm; }
+        .cover-page-sheet {
+          min-height: ${paperSize === 'f4' ? '296mm' : '263mm'} !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          margin: 0 auto !important;
+        }
+      }`}
+    </style>
     <div className={showPrintModal ? 'space-y-6 no-print' : 'space-y-6'}>
       
       {/* Top Banner */}
@@ -787,51 +856,8 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
       {/* VIEW: COVER RAPORT TK */}
       {showCoverPreview ? (
-        <div className="bg-white rounded-3xl p-8 lg:p-12 border-2 border-amber-300 shadow-xl max-w-2xl mx-auto print-container text-center space-y-8">
-          <div className="text-center pt-8">
-            <span className="text-6xl filter drop-shadow-sm block mb-4">🌈</span>
-            <h3 className="text-xs uppercase font-bold tracking-widest text-slate-500">
-              KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI
-            </h3>
-            <h1 className="font-display font-extrabold text-2xl lg:text-3xl text-slate-900 mt-2 uppercase tracking-wide">
-              LAPORAN CAPAIAN PEMBELAJARAN
-            </h1>
-            <h2 className="font-display font-bold text-lg text-emerald-700 uppercase">
-              TAMAN KANAK-KANAK (PAUD MERDEKA)
-            </h2>
-          </div>
-
-          <div className="my-10 p-6 rounded-3xl bg-amber-50/80 border-2 border-dashed border-amber-300 max-w-md mx-auto space-y-4">
-            <img
-              src={activeStudent.fotoUrl}
-              alt={activeStudent.namaLengkap}
-              className="w-24 h-24 mx-auto rounded-full bg-white p-1 border-2 border-emerald-400 object-cover shadow-sm"
-            />
-            <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nama Lengkap Murid</span>
-              <span className="font-display font-extrabold text-lg text-slate-800 block mt-0.5">
-                {activeStudent.namaLengkap}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nomor Induk Siswa Nasional (NISN)</span>
-              <span className="font-bold text-sm text-slate-700 block mt-0.5">
-                {activeStudent.nisn}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Kelompok Belajar</span>
-              <span className="font-bold text-xs text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full inline-block mt-1">
-                Kelompok {activeStudent.kelompok} (Usia {activeStudent.kelompok === 'A' ? '4-5 Tahun' : '5-6 Tahun'})
-              </span>
-            </div>
-          </div>
-
-          <div className="pt-8 border-t border-slate-200 text-xs text-slate-600">
-            <p className="font-bold text-slate-800 uppercase">{schoolProfile.namaSekolah}</p>
-            <p>{schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota}</p>
-            <p className="mt-1 font-semibold text-emerald-700">Tahun Ajaran {schoolProfile.tahunAjaran}</p>
-          </div>
+        <div className="flex justify-center py-2 print:py-0 print-container">
+          {renderCoverSheet(activeStudent)}
         </div>
       ) : (
         /* VIEW: OFFICIAL RAPORT NARASI ISI */
@@ -1343,10 +1369,34 @@ export const RaportView: React.FC<RaportViewProps> = ({
                     : `Pratinjau & Cetak Raport - ${activeStudent.namaLengkap}`}
                 </h3>
                 <span className="text-xs text-slate-500">
-                  Semester {selectedSemester} • Tahun Ajaran {schoolProfile.tahunAjaran} • Format: {showCoverPreview ? 'Sampul Raport' : 'Laporan Isi Narasi'}
+                  Semester {selectedSemester} • Tahun Ajaran {schoolProfile.tahunAjaran} • Format: {showCoverPreview ? 'Sampul Raport' : 'Laporan Isi Narasi'} • Kertas: {paperSize === 'f4' ? 'F4 (21,5 × 33 cm)' : 'A4 (21 × 29,7 cm)'}
                 </span>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center bg-slate-100 p-1 rounded-full border border-slate-200 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPaperSize('f4')}
+                    className={`px-3 py-1 rounded-full transition-all ${
+                      paperSize === 'f4'
+                        ? 'bg-amber-500 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Kertas F4
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaperSize('a4')}
+                    className={`px-3 py-1 rounded-full transition-all ${
+                      paperSize === 'a4'
+                        ? 'bg-amber-500 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Kertas A4
+                  </button>
+                </div>
                 <button
                   onClick={() => setShowCoverPreview(!showCoverPreview)}
                   className="px-3.5 py-2 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs"
@@ -1354,8 +1404,18 @@ export const RaportView: React.FC<RaportViewProps> = ({
                   {showCoverPreview ? '📄 Tampilkan Isi Raport' : '🎨 Tampilkan Sampul'}
                 </button>
                 <button
+                  type="button"
+                  onClick={handlePrintToPrinter}
+                  disabled={isPrinting || isDownloadingPdf || isDownloadingWord}
+                  title={`Cetak langsung ke printer (${paperSize.toUpperCase()})`}
+                  className="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors"
+                >
+                  {isPrinting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                  <span>{isPrinting ? `Menyiapkan ${paperSize.toUpperCase()}...` : `Cetak ${paperSize.toUpperCase()}`}</span>
+                </button>
+                <button
                   onClick={handleDownloadPdf}
-                  disabled={isDownloadingPdf || isDownloadingWord}
+                  disabled={isPrinting || isDownloadingPdf || isDownloadingWord}
                   className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
                 >
                   {isDownloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
@@ -1363,14 +1423,17 @@ export const RaportView: React.FC<RaportViewProps> = ({
                 </button>
                 <button
                   onClick={handleDownloadWord}
-                  disabled={isDownloadingPdf || isDownloadingWord}
+                  disabled={isPrinting || isDownloadingPdf || isDownloadingWord}
                   className="px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
                 >
                   {isDownloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
                   <span>{isDownloadingWord ? 'Menyimpan Word...' : 'Simpan Word'}</span>
                 </button>
                 <button
-                  onClick={() => setShowPrintModal(false)}
+                  onClick={() => {
+                    closePrintFallbackPdf();
+                    setShowPrintModal(false);
+                  }}
                   className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold"
                 >
                   Tutup
@@ -1378,7 +1441,14 @@ export const RaportView: React.FC<RaportViewProps> = ({
               </div>
             </div>
 
-            <div ref={printContentRef} className="mt-6 space-y-8 print:mt-0 print:space-y-0">
+            <div
+              ref={printContentRef}
+              className={
+                showCoverPreview && showPrintModal === 'single'
+                  ? 'p-6 sm:p-8 flex justify-center items-center print:p-0'
+                  : 'mt-6 space-y-8 print:mt-0 print:space-y-0'
+              }
+            >
               {showPrintModal === 'single' ? (
                 showCoverPreview
                   ? renderCoverSheet(activeStudent)
@@ -1403,6 +1473,50 @@ export const RaportView: React.FC<RaportViewProps> = ({
               )}
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Fallback Viewer Cetak Printer (saat browser preview membatasi dialog print langsung) */}
+      {printFallbackPdf && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 flex flex-col max-h-[92vh]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+              <div>
+                <h4 className="font-display font-bold text-base sm:text-lg text-slate-800 flex items-center gap-2">
+                  <Printer className="w-5 h-5 text-indigo-600" />
+                  <span>Cetak ke Printer ({paperSize.toUpperCase()})</span>
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Klik ikon Printer pada bar penampil dokumen di bawah untuk memilih printer, atau unduh file siap cetak.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={printFallbackPdf.url}
+                  download={printFallbackPdf.fileName}
+                  className="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Unduh PDF Siap Cetak ({paperSize.toUpperCase()})</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={closePrintFallbackPdf}
+                  className="p-2 rounded-full border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                  title="Tutup"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="mt-4 flex-1 min-h-[65vh] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+              <iframe
+                src={printFallbackPdf.url}
+                title={`Dokumen Cetak ${paperSize.toUpperCase()}`}
+                className="w-full h-[68vh] border-0"
+              />
+            </div>
           </div>
         </div>
       )}
