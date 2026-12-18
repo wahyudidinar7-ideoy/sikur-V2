@@ -103,6 +103,7 @@ export interface RppmItem {
   rencanaKamis: string[];
   rencanaJumat: string[];
   alatBahan: string[];
+  perangkatInteraktifDigital?: string;
   teknikAsesmen: string[];
 }
 
@@ -111,6 +112,7 @@ export interface ActivityStep {
   nama: string;
   area: PlayAreaType;
   alatBahan: string;
+  perangkatInteraktifDigital?: string;
   langkah: string;
   tujuanTerkait: string;
   teknikAsesmen: string;
@@ -151,6 +153,7 @@ export interface RpphItem {
     waktu: string;
   };
   mediaSumberBelajar: string[];
+  perangkatInteraktifDigital?: string;
   teknikAsesmen: string[];
   catatanGuru?: string;
 }
@@ -163,6 +166,7 @@ export interface BankActivityItem {
   area: PlayAreaType;
   namaKegiatan: string;
   alatBahan: string;
+  perangkatInteraktifDigital?: string;
   tujuan: string;
   langkah: string;
   asesmenTerkait: string;

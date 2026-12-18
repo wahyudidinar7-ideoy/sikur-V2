@@ -1,4 +1,5 @@
 import { BankActivityItem, PlayAreaType } from '../types';
+import { getDefaultPidForBankActivity } from './pidHelper';
 
 export interface CsvImportResult {
   items: BankActivityItem[];
@@ -217,6 +218,7 @@ interface ColumnIndices {
   langkah: number;
   pemantik: number;
   asesmen: number;
+  pid: number;
 }
 
 function detectColumnIndices(headerRow: string[]): ColumnIndices {
@@ -256,6 +258,7 @@ function detectColumnIndices(headerRow: string[]): ColumnIndices {
     langkah: findCol([/langkah/, /alur kegiatan/, /instruksi/, /cara bermain/, /deskripsi/]),
     pemantik: findCol([/pemantik/, /catatan/, /refleksi/]),
     asesmen: findCol([/asesmen/, /penilaian/]),
+    pid: findCol([/perangkat\s*interaktif\s*digital/, /\bpid\b/, /perangkat\s*digital/, /media\s*digital/]),
   };
 }
 
@@ -381,17 +384,23 @@ export function parseBankIdeCsv(rawText: string): CsvImportResult {
         ? `${langkahBase} (Pemantik: ${pemantik})`
         : langkahBase || pemantik || 'Anak berkreasi mandiri dengan pendampingan fasilitasi guru.';
 
+    const finalTema = tema || 'Tema PAUD Merdeka';
+    const finalArea = mapSentraToPlayArea(rawSentra);
+    const pidCsv = cleanMultilineText(getVal(cols.pid));
+
     items.push({
       id: `bank-csv-${timestamp}-${r}-${Math.random().toString(36).slice(2, 6)}`,
-      tema: tema || 'Tema PAUD Merdeka',
+      tema: finalTema,
       subTema: subTema || 'Kegiatan Sentra Bermain',
       kelompok: mapKelompokUsia(rawUsia),
-      area: mapSentraToPlayArea(rawSentra),
+      area: finalArea,
       namaKegiatan,
       alatBahan: alatBahan || 'Bahan alam dan media loose parts',
       tujuan: tujuan || 'Mengembangkan kreativitas, kemandirian, dan eksplorasi anak.',
       langkah,
       asesmenTerkait: asesmen || 'Observasi & Dokumentasi Hasil Karya',
+      perangkatInteraktifDigital:
+        pidCsv || getDefaultPidForBankActivity(finalArea, finalTema, namaKegiatan),
     });
   }
 
@@ -433,6 +442,7 @@ export function buildSampleBankIdeCsv(): string {
     'Tujuan Capaian Anak',
     'Langkah-langkah Ringkas',
     'Pertanyaan Pemantik',
+    'Perangkat Interaktif Digital (PID)',
   ];
 
   const rows = [
@@ -448,6 +458,7 @@ export function buildSampleBankIdeCsv(): string {
       '[Nilai Agama & Budi Pekerti] Anak mengenal keberagaman budaya sebagai ciptaan Tuhan.\n[Jati Diri] Anak mampu bekerja sama merancang bangunan sederhana.',
       'Pembukaan: Ajak anak mengamati gambar rumah adat.\nInti: Anak menyusun balok menjadi rumah adat bersama teman.\nRefleksi: Anak menceritakan bagian rumah yang dibuat.',
       'Bagian rumah mana yang paling kamu sukai?',
+      'Papan Interaktif Digital (PID) menampilkan foto rumah adat Nusantara & memotret hasil bangunan balok anak untuk sesi recalling.',
     ],
     [
       '2',
@@ -461,6 +472,7 @@ export function buildSampleBankIdeCsv(): string {
       '[Dasar Literasi & STEAM] Anak mengamati perubahan warna dan aroma bahan alam.',
       'Pembukaan: Anak mencium aroma rempah.\nInti: Anak menumbuk dan mencampur bahan dengan air lalu mengamati warnanya.\nRefleksi: Anak menyebutkan urutan bahan yang dipakai.',
       'Bagaimana warna air setelah dicampur kunyit?',
+      'Papan Interaktif Digital (PID) menayangkan video singkat manfaat tanaman obat keluarga & kuis sentuh mencocokkan nama rempah.',
     ],
   ];
 

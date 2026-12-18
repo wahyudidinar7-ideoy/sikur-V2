@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { RpphItem, ClassType, SemesterType, AssessmentRecord, Student, RaportNarrative, AssessmentRating } from '../types';
+import { getDefaultPidForRpph } from './pidHelper';
 
 export interface GenerateRpphParams {
   kelompok: ClassType;
@@ -253,6 +254,12 @@ export async function generateAutoRpph(params: GenerateRpphParams): Promise<Rpph
       'Catatan Anekdot Perilaku Anak',
       'Dokumentasi Foto Hasil Karya Siswa'
     ],
+    perangkatInteraktifDigital: getDefaultPidForRpph({
+      tema: params.tema,
+      subTema: params.subTema,
+      subSubTema: params.subSubTema || `Eksplorasi Menyenangkan ${params.subTema}`,
+      kelompok: params.kelompok
+    }),
     catatanGuru: `RPPH otomatis di-generate berdasarkan Kurikulum Merdeka PAUD untuk kelompok ${params.kelompok}. Siap disesuaikan dengan kearifan lokal satuan.`
   };
 }

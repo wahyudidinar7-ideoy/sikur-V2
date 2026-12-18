@@ -395,7 +395,8 @@ export const initialRppmList: RppmItem[] = [
       'Ceklis Ketercapaian Tujuan Pembelajaran',
       'Catatan Anekdot Perilaku Unik',
       'Dokumentasi Foto Hasil Karya Siswa'
-    ]
+    ],
+    perangkatInteraktifDigital: 'Pemanfaatan Papan Interaktif Digital (PID / Smartboard) untuk penayangan cerita animasi "Kucing Manisku", permainan sentuh mencocokkan suara hewan & jumlah ikan (1-5), serta galeri foto karya anak saat refleksi Jumat (terarah 10–15 menit/sesi).'
   },
   {
     id: 'rppm-w6-b',
@@ -455,7 +456,8 @@ export const initialRppmList: RppmItem[] = [
       'Ceklis Ketercapaian Tujuan Pembelajaran',
       'Catatan Anekdot Kemampuan Komunikasi & Kolaborasi',
       'Dokumentasi Foto & Analisis Hasil Karya'
-    ]
+    ],
+    perangkatInteraktifDigital: 'Pemanfaatan Papan Interaktif Digital (PID / Smartboard) untuk video edukasi merawat kucing, permainan sentuh menyusun kata "KUCING" & penjumlahan ikan (1-10), serta presentasi foto maket kandang anak saat refleksi mingguan.'
   }
 ];
 
@@ -546,6 +548,7 @@ export const initialRpphList: RpphItem[] = [
       'Catatan Anekdot Harian Guru',
       'Dokumentasi Portofolio Foto Hasil Karya'
     ],
+    perangkatInteraktifDigital: 'Guru memanfaatkan Papan Interaktif Digital (PID / Smartboard) pada kegiatan pembuka untuk memutar suara & animasi ciri fisik kucing, permainan sentuh mencocokkan jumlah ikan (1-5), serta menayangkan foto hasil topeng dan kandang kucing anak saat recalling penutup (durasi terbimbing 10–15 menit).',
     catatanGuru: 'Alhamdulillah seluruh anak antusias, terutama Rayyan yang awalnya pemalu hari ini sangat berani memakai topeng kucing dan bersuara meong.'
   },
   {
@@ -634,6 +637,7 @@ export const initialRpphList: RpphItem[] = [
       'Catatan Anekdot Harian Guru',
       'Dokumentasi Portofolio Foto Hasil Karya'
     ],
+    perangkatInteraktifDigital: 'Guru menggunakan Papan Interaktif Digital (PID / Smartboard) untuk menayangkan ensiklopedia visual perawatan hewan, permainan sentuh menyusun suku kata "K-U-C-I-N-G" dan penjumlahan ikan (1-10), serta memotret karya origami & maket anak untuk sesi refleksi.',
     catatanGuru: 'Kelompok B sudah sangat mandiri saat berbagi peran di klinik hewan dan antusias menghitung penjumlahan ikan hingga angka 10.'
   }
 ];

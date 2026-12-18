@@ -12,7 +12,8 @@ import {
   Wand2,
   Download,
   Loader2,
-  FileText
+  FileText,
+  Monitor
 } from 'lucide-react';
 import { RppmItem, SchoolProfile, ClassType, SemesterType, Teacher } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
@@ -20,6 +21,7 @@ import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
 import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
+import { PID_PRESETS, getDefaultPidForRppm } from '../utils/pidHelper';
 
 interface RppmViewProps {
   rppmList: RppmItem[];
@@ -144,7 +146,13 @@ export const RppmView: React.FC<RppmViewProps> = ({
         'Ceklis Ketercapaian Pembelajaran',
         'Catatan Anekdot Sikap',
         'Dokumentasi Foto Hasil Karya'
-      ]
+      ],
+      perangkatInteraktifDigital: getDefaultPidForRppm({
+        tema: 'Tanaman Ceria & Subur',
+        subTema: 'Tanaman Buah Sehat',
+        topik: 'Jeruk Manis & Apel Merah',
+        kelompok: activeClass
+      })
     };
 
     onSaveRppmList([...rppmList, newRppm]);
@@ -191,6 +199,8 @@ export const RppmView: React.FC<RppmViewProps> = ({
       </div>
     );
   }
+
+  const effectivePid = formData.perangkatInteraktifDigital ?? getDefaultPidForRppm(formData);
 
   return (
     <>
@@ -458,6 +468,45 @@ export const RppmView: React.FC<RppmViewProps> = ({
           </div>
         </div>
 
+        {/* Penggunaan Perangkat Interaktif Digital (PID) */}
+        <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs mb-6">
+          <div className="flex items-center gap-1.5 font-bold text-indigo-950 mb-1.5">
+            <Monitor className="w-4 h-4 text-indigo-600 shrink-0" />
+            <span>💻 Penggunaan Perangkat Interaktif Digital (PID) dalam Pembelajaran:</span>
+          </div>
+          {isEditing ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {PID_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setFormData({ ...formData, perangkatInteraktifDigital: preset.text })
+                    }
+                    className="px-2.5 py-1 rounded-full bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-bold transition-colors"
+                  >
+                    + {preset.label}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={effectivePid}
+                onChange={(e) =>
+                  setFormData({ ...formData, perangkatInteraktifDigital: e.target.value })
+                }
+                placeholder="Tuliskan bentuk pemanfaatan Papan Interaktif Digital (PID) / media interaktif digital selama pembelajaran minggu ini..."
+                className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-[11px] text-slate-700 focus:ring-2 focus:ring-indigo-400 focus:outline-hidden"
+              />
+            </div>
+          ) : (
+            <p className="text-slate-700 leading-relaxed text-[11px]">
+              {effectivePid}
+            </p>
+          )}
+        </div>
+
         {/* Signatures */}
         <div className="grid grid-cols-2 text-center text-xs pt-4 border-t border-slate-200">
           <div>
@@ -628,6 +677,16 @@ export const RppmView: React.FC<RppmViewProps> = ({
                     {formData.teknikAsesmen.join(', ')}
                   </p>
                 </div>
+              </div>
+
+              {/* Penggunaan Perangkat Interaktif Digital (PID) */}
+              <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs break-inside-avoid print-exact-colors">
+                <span className="font-bold text-indigo-950 block mb-1">
+                  💻 Penggunaan Perangkat Interaktif Digital (PID) dalam Pembelajaran:
+                </span>
+                <p className="text-slate-700 leading-relaxed text-[11px]">
+                  {effectivePid}
+                </p>
               </div>
 
               {/* Signatures */}

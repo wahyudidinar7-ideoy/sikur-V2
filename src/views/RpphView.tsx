@@ -17,7 +17,8 @@ import {
   Info,
   Download,
   Loader2,
-  FileText
+  FileText,
+  Monitor
 } from 'lucide-react';
 import { RpphItem, ActivityStep, PlayAreaType, SchoolProfile, ClassType, SemesterType, BankActivityItem, Teacher } from '../types';
 import { generateAutoRpph } from '../utils/aiGenerator';
@@ -26,6 +27,7 @@ import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
 import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord } from '../utils/printHelper';
+import { PID_PRESETS, getDefaultPidForRpph, resolveBankActivityPid } from '../utils/pidHelper';
 
 interface RpphViewProps {
   rpphList: RpphItem[];
@@ -161,6 +163,10 @@ export const RpphView: React.FC<RpphViewProps> = ({
   };
 
   const handleAddActivityStep = (activityFromBank?: BankActivityItem) => {
+    const stepPid = activityFromBank
+      ? resolveBankActivityPid(activityFromBank)
+      : 'Papan Interaktif Digital (PID) menampilkan inspirasi visual & dokumentasi karya anak.';
+
     const newStep: ActivityStep = activityFromBank ? {
       id: `act-${Date.now()}`,
       nama: activityFromBank.namaKegiatan,
@@ -168,7 +174,8 @@ export const RpphView: React.FC<RpphViewProps> = ({
       alatBahan: activityFromBank.alatBahan,
       langkah: activityFromBank.langkah,
       tujuanTerkait: activityFromBank.tujuan,
-      teknikAsesmen: activityFromBank.asesmenTerkait
+      teknikAsesmen: activityFromBank.asesmenTerkait,
+      perangkatInteraktifDigital: stepPid
     } : {
       id: `act-${Date.now()}`,
       nama: 'Kegiatan Main Baru',
@@ -176,7 +183,8 @@ export const RpphView: React.FC<RpphViewProps> = ({
       alatBahan: 'Kertas gambar, cat air, kuas, loose parts',
       langkah: 'Anak bereksplorasi membuat kreasi sesuai imajinasi dan menceritakannya.',
       tujuanTerkait: 'Mengembangkan motorik halus dan daya imajinasi.',
-      teknikAsesmen: 'Hasil Karya'
+      teknikAsesmen: 'Hasil Karya',
+      perangkatInteraktifDigital: stepPid
     };
 
     setFormData({
@@ -230,6 +238,8 @@ export const RpphView: React.FC<RpphViewProps> = ({
       </div>
     );
   }
+
+  const effectivePid = formData.perangkatInteraktifDigital ?? getDefaultPidForRpph(formData);
 
   return (
     <>
@@ -592,6 +602,17 @@ export const RpphView: React.FC<RpphViewProps> = ({
                           className="w-full px-2 py-1 border border-slate-200 rounded-lg text-xs"
                           placeholder="Langkah-langkah Kegiatan"
                         />
+                        <input
+                          type="text"
+                          value={step.perangkatInteraktifDigital || ''}
+                          onChange={(e) => {
+                            const updated = [...formData.kegiatanInti];
+                            updated[idx].perangkatInteraktifDigital = e.target.value;
+                            setFormData({ ...formData, kegiatanInti: updated });
+                          }}
+                          className="w-full px-2 py-1 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40"
+                          placeholder="Dukungan Perangkat Interaktif Digital (PID) opsional"
+                        />
                         <button
                           onClick={() => handleDeleteActivityStep(step.id)}
                           className="text-rose-600 hover:text-rose-800 text-[11px] font-bold flex items-center gap-1 mt-1"
@@ -609,6 +630,12 @@ export const RpphView: React.FC<RpphViewProps> = ({
                           <span className="font-bold text-slate-700">👣 Langkah: </span>
                           <span>{step.langkah}</span>
                         </div>
+                        {step.perangkatInteraktifDigital && (
+                          <div className="text-[11px] text-indigo-900 bg-indigo-50/70 px-2.5 py-1.5 rounded-xl border border-indigo-100 leading-relaxed">
+                            <span className="font-bold text-indigo-800">💻 PID Pembelajaran: </span>
+                            <span>{step.perangkatInteraktifDigital}</span>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px] text-slate-500">
                           <span>🎯 {step.tujuanTerkait}</span>
                           <span className="font-bold text-emerald-700">⭐ {step.teknikAsesmen}</span>
@@ -711,6 +738,45 @@ export const RpphView: React.FC<RpphViewProps> = ({
               ))}
             </ul>
           </div>
+        </div>
+
+        {/* Penggunaan Perangkat Interaktif Digital (PID) */}
+        <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs">
+          <div className="flex items-center gap-1.5 font-bold text-indigo-950 mb-1.5">
+            <Monitor className="w-4 h-4 text-indigo-600 shrink-0" />
+            <span>💻 Penggunaan Perangkat Interaktif Digital (PID) dalam Pembelajaran:</span>
+          </div>
+          {isEditing ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {PID_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setFormData({ ...formData, perangkatInteraktifDigital: preset.text })
+                    }
+                    className="px-2.5 py-1 rounded-full bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-bold transition-colors"
+                  >
+                    + {preset.label}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={effectivePid}
+                onChange={(e) =>
+                  setFormData({ ...formData, perangkatInteraktifDigital: e.target.value })
+                }
+                placeholder="Tuliskan bentuk pemanfaatan Papan Interaktif Digital (PID) / media interaktif digital selama pembelajaran hari ini..."
+                className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-[11px] text-slate-700 focus:ring-2 focus:ring-indigo-400 focus:outline-hidden"
+              />
+            </div>
+          ) : (
+            <p className="text-slate-700 leading-relaxed text-[11px]">
+              {effectivePid}
+            </p>
+          )}
         </div>
 
         {/* Catatan Refleksi Guru */}
@@ -895,6 +961,9 @@ export const RpphView: React.FC<RpphViewProps> = ({
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">
                       Bahan: {act.alatBahan}
+                    </p>
+                    <p className="text-[10px] text-indigo-700 truncate mt-0.5">
+                      💻 PID: {resolveBankActivityPid(act)}
                     </p>
                   </div>
                   <button
@@ -1081,6 +1150,12 @@ export const RpphView: React.FC<RpphViewProps> = ({
                           <span className="font-bold text-slate-700">Langkah: </span>
                           <span>{step.langkah}</span>
                         </div>
+                        {step.perangkatInteraktifDigital && (
+                          <div className="text-[11px] text-indigo-900 bg-indigo-50/70 px-2.5 py-1 rounded-xl border border-indigo-100 leading-relaxed">
+                            <span className="font-bold text-indigo-800">💻 PID: </span>
+                            <span>{step.perangkatInteraktifDigital}</span>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px] text-slate-500">
                           <span>🎯 {step.tujuanTerkait}</span>
                           <span className="font-bold text-emerald-700">⭐ {step.teknikAsesmen}</span>
@@ -1167,6 +1242,16 @@ export const RpphView: React.FC<RpphViewProps> = ({
                     ))}
                   </ul>
                 </div>
+              </div>
+
+              {/* Penggunaan Perangkat Interaktif Digital (PID) */}
+              <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs break-inside-avoid print-exact-colors">
+                <span className="font-bold text-indigo-950 block mb-1">
+                  💻 Penggunaan Perangkat Interaktif Digital (PID) dalam Pembelajaran:
+                </span>
+                <p className="text-slate-700 leading-relaxed text-[11px]">
+                  {effectivePid}
+                </p>
               </div>
 
               {formData.catatanGuru && (

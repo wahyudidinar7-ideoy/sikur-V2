@@ -15,7 +15,8 @@ import {
   AlertCircle,
   CheckCircle2,
   FileSpreadsheet,
-  X
+  X,
+  Monitor
 } from 'lucide-react';
 import { BankActivityItem, PlayAreaType } from '../types';
 import { fireJoyfulConfetti } from '../utils/confetti';
@@ -24,6 +25,7 @@ import {
   buildSampleBankIdeCsv,
   CsvImportResult
 } from '../utils/bankIdeCsvImporter';
+import { PID_PRESETS, resolveBankActivityPid } from '../utils/pidHelper';
 
 interface BankKegiatanViewProps {
   bankActivities: BankActivityItem[];
@@ -49,6 +51,7 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
   const [newAlatBahan, setNewAlatBahan] = useState('');
   const [newTujuan, setNewTujuan] = useState('');
   const [newLangkah, setNewLangkah] = useState('');
+  const [newPid, setNewPid] = useState('');
 
   // Modal Import CSV (Bank Ide PAUD)
   const [showImportModal, setShowImportModal] = useState(false);
@@ -81,7 +84,8 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
       act.alatBahan.toLowerCase().includes(q) ||
       act.tujuan.toLowerCase().includes(q) ||
       act.tema.toLowerCase().includes(q) ||
-      act.subTema.toLowerCase().includes(q);
+      act.subTema.toLowerCase().includes(q) ||
+      resolveBankActivityPid(act).toLowerCase().includes(q);
     const matchTema = selectedTema === 'Semua' || act.tema === selectedTema;
     const matchArea = selectedArea === 'Semua' || act.area === selectedArea;
     return matchSearch && matchTema && matchArea;
@@ -103,7 +107,14 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
       alatBahan: newAlatBahan || 'Bahan alam loose parts',
       tujuan: newTujuan || 'Mengeksplorasi sensorik dan kreativitas anak',
       langkah: newLangkah || 'Anak berkreasi mandiri didampingi fasilitasi guru.',
-      asesmenTerkait: 'Dokumentasi Hasil Karya'
+      asesmenTerkait: 'Dokumentasi Hasil Karya',
+      perangkatInteraktifDigital:
+        newPid.trim() ||
+        resolveBankActivityPid({
+          area: newArea,
+          tema: newTema,
+          namaKegiatan: newNama
+        })
     };
 
     onSaveBankActivities([newItem, ...bankActivities]);
@@ -113,6 +124,7 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
     setNewAlatBahan('');
     setNewTujuan('');
     setNewLangkah('');
+    setNewPid('');
     fireJoyfulConfetti();
   };
 
@@ -375,6 +387,13 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
                     <div className="text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-slate-600 italic">
                       " {act.langkah} "
                     </div>
+                    <div className="text-[11px] bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-100 text-indigo-950">
+                      <strong className="text-indigo-800 inline-flex items-center gap-1">
+                        <Monitor className="w-3 h-3" />
+                        <span>PID Pembelajaran: </span>
+                      </strong>
+                      <span>{resolveBankActivityPid(act)}</span>
+                    </div>
                   </div>
                 </div>
 
@@ -406,8 +425,8 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
 
       {/* Modal Add Activity */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-pink-200 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-pink-200 animate-in fade-in zoom-in-95 duration-150 my-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-display font-bold text-lg text-slate-800">
                 Tambah Ide Kegiatan Main Baru
@@ -485,11 +504,36 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Langkah-langkah Ringkas</label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   placeholder="Anak memilih sedotan, memasukkan benang ke lubang sedotan secara bergantian..."
                   value={newLangkah}
                   onChange={(e) => setNewLangkah(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-pink-400 focus:outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-indigo-800 mb-1">
+                  💻 Penggunaan Perangkat Interaktif Digital (PID)
+                </label>
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {PID_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setNewPid(preset.text)}
+                      className="px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-semibold"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="Opsional: biarkan kosong agar diisi otomatis sesuai Sentra/Tema, atau tulis penggunaan PID..."
+                  value={newPid}
+                  onChange={(e) => setNewPid(e.target.value)}
+                  className="w-full px-3 py-2 border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-400 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -681,7 +725,8 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
                               <th className="py-2 px-2.5 border-b border-slate-200 w-20 text-center">Kelompok</th>
                               <th className="py-2 px-2.5 border-b border-slate-200 w-36">Sentra / Area</th>
                               <th className="py-2 px-2.5 border-b border-slate-200 w-40">Tema &amp; Subtema</th>
-                              <th className="py-2 px-2.5 border-b border-slate-200 w-44">Alat &amp; Bahan</th>
+                              <th className="py-2 px-2.5 border-b border-slate-200 w-40">Alat &amp; Bahan</th>
+                              <th className="py-2 px-2.5 border-b border-slate-200 w-44">PID Pembelajaran</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -700,6 +745,9 @@ export const BankKegiatanView: React.FC<BankKegiatanViewProps> = ({
                                   <span className="text-[10px] text-slate-500">{item.subTema}</span>
                                 </td>
                                 <td className="py-2 px-2.5 text-slate-600 line-clamp-2">{item.alatBahan}</td>
+                                <td className="py-2 px-2.5 text-indigo-800 text-[10px]">
+                                  {resolveBankActivityPid(item)}
+                                </td>
                               </tr>
                             ))}
                           </tbody>

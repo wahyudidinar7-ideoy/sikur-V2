@@ -17,7 +17,9 @@ import {
   FileText,
   Upload,
   Trash2,
-  X
+  X,
+  Image as ImageIcon,
+  RotateCcw
 } from 'lucide-react';
 import { RaportNarrative, Student, AssessmentRecord, SchoolProfile, SemesterType, ClassType, Teacher } from '../types';
 import { generateRaportNarrativeFromAssessments } from '../utils/aiGenerator';
@@ -26,6 +28,15 @@ import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
 import { KopSurat } from '../components/KopSurat';
 import { downloadElementAsPdf, downloadElementAsWord, printElementNow } from '../utils/printHelper';
+import {
+  LOGO_PGRI_DATA_URL,
+  loadSavedCoverLogo,
+  saveCoverLogo,
+  exportLogoAsPng,
+  exportPgriLogoAsSvg
+} from '../utils/coverArt';
+import tkCoverKidsTop from '../assets/images/tk_cover_kids_top_1797588736563.jpg';
+import tkCoverKidsBottom from '../assets/images/tk_cover_kids_bottom_1797588736508.jpg';
 
 type NarrativeFieldKey =
   | 'narasiAgamaBudiPekerti'
@@ -123,7 +134,13 @@ export const RaportView: React.FC<RaportViewProps> = ({
   const [isDownloadingWord, setIsDownloadingWord] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const [printFallbackPdf, setPrintFallbackPdf] = useState<{ url: string; fileName: string } | null>(null);
+  const [savedCoverLogo, setSavedCoverLogo] = useState<string | null>(() => loadSavedCoverLogo());
+  const [showLogoModal, setShowLogoModal] = useState(false);
+  const [draftCoverLogo, setDraftCoverLogo] = useState<string | null>(null);
+  const [isExportingLogo, setIsExportingLogo] = useState(false);
   const printContentRef = useRef<HTMLDivElement>(null);
+
+  const activeCoverLogo = savedCoverLogo || LOGO_PGRI_DATA_URL;
 
   const activeStudent = students.find(s => s.id === selectedStudentId) || classStudents[0];
   const studentKelompok = activeStudent?.kelompok || activeClass;
@@ -438,6 +455,74 @@ export const RaportView: React.FC<RaportViewProps> = ({
     }
   };
 
+  const handleOpenLogoModal = () => {
+    setDraftCoverLogo(savedCoverLogo);
+    setShowLogoModal(true);
+  };
+
+  const handleUploadCoverLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Mohon pilih file gambar logo (PNG, JPG, SVG, WEBP).');
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      if (file.type === 'image/svg+xml') {
+        setDraftCoverLogo(result);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 512;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+        }
+        setDraftCoverLogo(ctx ? canvas.toDataURL('image/png') : result);
+      };
+      img.onerror = () => setDraftCoverLogo(result);
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleSaveCoverLogo = () => {
+    saveCoverLogo(draftCoverLogo);
+    setSavedCoverLogo(draftCoverLogo);
+    setShowLogoModal(false);
+    fireJoyfulConfetti();
+  };
+
+  const handleExportLogoPng = async (sourceUrl?: string) => {
+    if (isExportingLogo) return;
+    setIsExportingLogo(true);
+    try {
+      await exportLogoAsPng(sourceUrl || activeCoverLogo, 'logo-sampul-raport.png');
+    } finally {
+      setIsExportingLogo(false);
+    }
+  };
+
   if (!activeStudent || !formData) {
     return (
       <div className="bg-white p-8 rounded-3xl text-center border border-slate-200">
@@ -496,62 +581,106 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
   const renderCoverSheet = (student: Student) => (
     <div
-      className={`cover-page-sheet bg-white rounded-3xl p-10 sm:p-12 border-2 border-amber-300 shadow-sm w-full mx-auto text-center flex flex-col items-center justify-between print:shadow-none print:max-w-full ${
-        paperSize === 'f4' ? 'max-w-[720px] min-h-[1000px]' : 'max-w-[700px] min-h-[920px]'
+      className={`cover-page-sheet bg-white rounded-3xl p-4 sm:p-5 border-[4px] border-emerald-700 shadow-md w-full mx-auto text-center flex flex-col print:shadow-none print:max-w-full print-exact-colors ${
+        paperSize === 'f4' ? 'max-w-[760px] min-h-[1040px]' : 'max-w-[730px] min-h-[960px]'
       }`}
     >
-      <div className="w-full flex flex-col items-center text-center gap-2.5 pt-2">
-        <span className="text-6xl filter drop-shadow-sm block leading-none mb-2">🌈</span>
-        <h3 className="text-[10.5px] sm:text-[11px] uppercase font-bold tracking-[0.06em] text-slate-600 leading-normal whitespace-nowrap">
-          KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH (KEMENDIKDASMEN)
-        </h3>
-        <h1 className="font-display font-extrabold text-lg sm:text-[20px] text-slate-900 uppercase tracking-[0.02em] leading-[1.35] mt-2 whitespace-nowrap">
-          LAPORAN CAPAIAN PEMBELAJARAN
-        </h1>
-        <h2 className="font-display font-bold text-sm sm:text-[15px] text-emerald-700 uppercase tracking-[0.02em] leading-[1.4] mt-1 whitespace-nowrap">
-          TAMAN KANAK-KANAK (PAUD MERDEKA)
-        </h2>
-      </div>
+      {/* Bingkai Dalam Cover Jilid Berlapis Emas & Hijau (Simetris Kanan-Kiri & Atas-Bawah) */}
+      <div className="w-full flex-1 rounded-2xl border-2 border-dashed border-amber-400 bg-gradient-to-b from-amber-50/35 via-white to-emerald-50/35 p-6 sm:p-7 flex flex-col items-center justify-between print-exact-colors">
+        {/* Bagian Atas: Logo PGRI + Kop Judul Resmi + Ornamen Gambar Anak TK Atas */}
+        <div className="w-full flex flex-col items-center text-center gap-1.5">
+          <img
+            src={activeCoverLogo}
+            alt="Logo PGRI / Satuan Pendidikan"
+            className="w-[72px] h-[72px] sm:w-20 sm:h-20 mx-auto object-contain mb-1.5"
+          />
+          <h3 className="text-[12px] sm:text-[13.5px] uppercase font-extrabold tracking-[0.03em] text-slate-700 leading-snug whitespace-nowrap">
+            YAYASAN PERWAKILAN YPLP PGRI KABUPATEN PANGANDARAN
+          </h3>
+          <h1 className="font-display font-extrabold text-[22px] sm:text-[26px] text-slate-900 uppercase tracking-[0.02em] leading-[1.25] mt-1 whitespace-nowrap">
+            LAPORAN CAPAIAN PEMBELAJARAN
+          </h1>
+          <h2 className="font-display font-bold text-[15.5px] sm:text-[18.5px] text-emerald-700 uppercase tracking-[0.03em] leading-[1.3] mt-0.5 whitespace-nowrap">
+            TAMAN KANAK-KANAK (PAUD MERDEKA)
+          </h2>
 
-      <div className="my-8 p-7 sm:p-8 rounded-3xl bg-amber-50/80 border-2 border-dashed border-amber-300 w-full max-w-md mx-auto space-y-4 print-exact-colors">
-        <img
-          src={student.fotoUrl}
-          alt={student.namaLengkap}
-          className="w-28 h-28 mx-auto rounded-full bg-white p-1 border-2 border-emerald-400 object-cover shadow-sm"
-        />
-        <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            Nama Lengkap Murid
-          </span>
-          <span className="font-display font-extrabold text-lg text-slate-800 block mt-0.5 leading-snug">
-            {student.namaLengkap}
-          </span>
-        </div>
-        <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            Nomor Induk Siswa Nasional (NISN)
-          </span>
-          <span className="font-bold text-sm text-slate-700 block mt-0.5">
-            {student.nisn}
-          </span>
-        </div>
-        <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            Kelompok Belajar
-          </span>
-          <span
-            data-word-badge="true"
-            className="font-bold text-xs text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full inline-block mt-1"
-          >
-            Kelompok {student.kelompok} (Usia {student.kelompok === 'A' ? '4-5 Tahun' : '5-6 Tahun'})
-          </span>
-        </div>
-      </div>
+          {/* Garis Pita Aksen Jilid */}
+          <div className="w-56 h-1.5 rounded-full bg-gradient-to-r from-emerald-600 via-amber-400 to-rose-500 my-2 print-exact-colors" />
 
-      <div className="w-full max-w-md mx-auto pt-6 pb-2 border-t border-slate-200 text-xs text-slate-600 space-y-1">
-        <p className="font-bold text-slate-800 uppercase">{schoolProfile.namaSekolah}</p>
-        <p>{schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota}</p>
-        <p className="mt-1 font-semibold text-emerald-700">Tahun Ajaran {schoolProfile.tahunAjaran}</p>
+          {/* Ornamen Ilustrasi Anak TK Atas */}
+          <div className="w-full max-w-[460px] mx-auto rounded-2xl overflow-hidden bg-white">
+            <img
+              src={tkCoverKidsTop}
+              alt="Ilustrasi Anak TK Ceria Bermain dan Belajar"
+              className="w-full h-28 sm:h-32 object-contain mx-auto"
+            />
+          </div>
+        </div>
+
+        {/* Bagian Tengah: Plakat Identitas Murid ala Cover Jilid */}
+        <div className="my-3 px-6 py-5 sm:px-8 sm:py-6 rounded-3xl bg-amber-50/90 border-2 border-amber-400 w-full max-w-[560px] mx-auto space-y-3 shadow-xs print-exact-colors">
+          <img
+            src={student.fotoUrl || createAvatarFallbackDataUrl(student)}
+            alt={student.namaLengkap}
+            onError={(e) => {
+              const fallback = createAvatarFallbackDataUrl(student);
+              if (e.currentTarget.src !== fallback) {
+                e.currentTarget.src = fallback;
+              }
+            }}
+            className="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-full bg-white p-1 border-2 border-emerald-500 object-cover shadow-sm"
+          />
+          <div>
+            <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
+              Nama Lengkap Murid
+            </span>
+            <span className="font-display font-extrabold text-[20px] sm:text-[22px] text-slate-900 block mt-0.5 leading-snug">
+              {student.namaLengkap}
+            </span>
+          </div>
+          <div>
+            <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
+              Nomor Induk Siswa Nasional (NISN)
+            </span>
+            <span className="font-extrabold text-[16px] sm:text-[18px] text-slate-800 block mt-0.5 tracking-wide whitespace-nowrap">
+              {student.nisn}
+            </span>
+          </div>
+          <div className="flex flex-col items-center">
+            <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
+              Kelompok Belajar
+            </span>
+            <span
+              data-word-badge="true"
+              className="font-extrabold text-[13.5px] sm:text-[15px] text-emerald-900 bg-emerald-100 border border-emerald-300 px-5 py-1.5 rounded-full inline-flex items-center justify-center whitespace-nowrap mt-1"
+            >
+              {`Kelompok ${student.kelompok} (Usia ${student.kelompok === 'A' ? '4-5 Tahun' : '5-6 Tahun'})`}
+            </span>
+          </div>
+        </div>
+
+        {/* Bagian Bawah: Ornamen Taman Anak TK + Identitas Satuan PAUD */}
+        <div className="w-full flex flex-col items-center gap-2.5">
+          <div className="w-full max-w-[500px] mx-auto rounded-2xl overflow-hidden bg-white">
+            <img
+              src={tkCoverKidsBottom}
+              alt="Ornamen Taman Bermain dan Belajar Anak TK"
+              className="w-full h-24 sm:h-28 object-contain mx-auto"
+            />
+          </div>
+
+          <div className="w-full max-w-[620px] mx-auto pt-3.5 pb-1 border-t-2 border-emerald-200 text-center space-y-1">
+            <p className="font-display font-extrabold text-[16px] sm:text-[18px] text-emerald-900 uppercase tracking-wide whitespace-nowrap">
+              {schoolProfile.namaSekolah}
+            </p>
+            <p className="text-[12px] sm:text-[13.5px] font-semibold text-slate-700 leading-snug">
+              {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota}
+            </p>
+            <p className="pt-0.5 text-[14px] sm:text-[15.5px] font-extrabold text-amber-700 whitespace-nowrap">
+              Tahun Ajaran {schoolProfile.tahunAjaran}
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -855,8 +984,38 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
       {/* VIEW: COVER RAPORT TK */}
       {showCoverPreview ? (
-        <div className="flex justify-center py-2 print:py-0 print-container">
-          {renderCoverSheet(activeStudent)}
+        <div className="space-y-4">
+          <div className="no-print flex flex-wrap items-center justify-center gap-2 bg-white px-4 py-3 rounded-2xl border border-emerald-200 shadow-2xs max-w-[760px] mx-auto">
+            <button
+              type="button"
+              onClick={handleOpenLogoModal}
+              className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>Atur &amp; Simpan Logo Sampul</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportLogoPng()}
+              disabled={isExportingLogo}
+              className="px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{isExportingLogo ? 'Mengekspor...' : 'Ekspor Logo (PNG)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => exportPgriLogoAsSvg()}
+              className="px-4 py-2 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Ekspor Logo PGRI (SVG)</span>
+            </button>
+          </div>
+
+          <div className="flex justify-center py-2 print:py-0 print-container">
+            {renderCoverSheet(activeStudent)}
+          </div>
         </div>
       ) : (
         /* VIEW: OFFICIAL RAPORT NARASI ISI */
@@ -1400,6 +1559,16 @@ export const RaportView: React.FC<RaportViewProps> = ({
                 >
                   {showCoverPreview ? '📄 Tampilkan Isi Raport' : '🎨 Tampilkan Sampul'}
                 </button>
+                {showCoverPreview && (
+                  <button
+                    type="button"
+                    onClick={handleOpenLogoModal}
+                    className="px-3.5 py-2 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span>Logo &amp; Simpan</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handlePrintToPrinter}
@@ -1513,6 +1682,103 @@ export const RaportView: React.FC<RaportViewProps> = ({
                 title={`Dokumen Cetak ${paperSize.toUpperCase()}`}
                 className="w-full h-[68vh] border-0"
               />
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal Ekspor, Unggah & Simpan Logo Sampul */}
+      {showLogoModal && (
+        <div className="fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs no-print overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-emerald-200 my-6 space-y-4">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="font-display font-bold text-lg text-slate-800">
+                  Ekspor &amp; Simpan Logo Sampul
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Unggah logo lembaga sendiri atau ekspor Logo PGRI untuk sampul jilid raport.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLogoModal(false)}
+                className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0"
+                title="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col items-center gap-3">
+              <img
+                src={draftCoverLogo || LOGO_PGRI_DATA_URL}
+                alt="Pratinjau Logo Sampul"
+                className="w-28 h-28 object-contain bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs"
+              />
+              <span className="text-[11px] font-semibold text-slate-600">
+                {draftCoverLogo ? 'Logo Kustom Terpilih' : 'Logo PGRI Bawaan'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <label className="cursor-pointer px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors">
+                <Upload className="w-4 h-4" />
+                <span>Unggah Logo Baru</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadCoverLogo}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => handleExportLogoPng(draftCoverLogo || LOGO_PGRI_DATA_URL)}
+                disabled={isExportingLogo}
+                className="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>{isExportingLogo ? 'Mengekspor...' : 'Ekspor Logo (PNG)'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDraftCoverLogo(null)}
+                  className="px-3 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Logo PGRI</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportPgriLogoAsSvg()}
+                  className="px-3 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold flex items-center gap-1"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>SVG</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLogoModal(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveCoverLogo}
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-sm"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Simpan</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
