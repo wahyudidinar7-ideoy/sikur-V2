@@ -581,78 +581,86 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
   const renderCoverSheet = (student: Student) => (
     <div
-      className={`cover-page-sheet bg-white rounded-3xl p-4 sm:p-5 border-[4px] border-emerald-700 shadow-md w-full mx-auto text-center flex flex-col print:shadow-none print:max-w-full print-exact-colors ${
+      className={`cover-page-sheet bg-white rounded-3xl p-4 sm:p-5 border-[4px] border-emerald-700 shadow-md print:shadow-none w-full mx-auto text-center flex flex-col box-border print:max-w-full print-exact-colors ${
         paperSize === 'f4' ? 'max-w-[760px] min-h-[1040px]' : 'max-w-[730px] min-h-[960px]'
       }`}
     >
       {/* Bingkai Dalam Cover Jilid Berlapis Emas & Hijau (Simetris Kanan-Kiri & Atas-Bawah) */}
-      <div className="w-full flex-1 rounded-2xl border-2 border-dashed border-amber-400 bg-gradient-to-b from-amber-50/35 via-white to-emerald-50/35 p-6 sm:p-7 flex flex-col items-center justify-between print-exact-colors">
+      <div className="w-full flex-1 rounded-2xl border-2 border-dashed border-amber-400 bg-gradient-to-b from-amber-50/35 via-white to-emerald-50/35 p-6 sm:p-7 flex flex-col items-center justify-between text-center box-border print-exact-colors">
         {/* Bagian Atas: Logo PGRI + Kop Judul Resmi + Ornamen Gambar Anak TK Atas */}
-        <div className="w-full flex flex-col items-center text-center gap-1.5">
-          <img
-            src={activeCoverLogo}
-            alt="Logo PGRI / Satuan Pendidikan"
-            className="w-[72px] h-[72px] sm:w-20 sm:h-20 mx-auto object-contain mb-1.5"
-          />
-          <h3 className="text-[12px] sm:text-[13.5px] uppercase font-extrabold tracking-[0.03em] text-slate-700 leading-snug whitespace-nowrap">
+        <div className="w-full flex flex-col items-center justify-center text-center gap-1.5">
+          <div className="w-full flex items-center justify-center mb-1.5">
+            <img
+              src={activeCoverLogo}
+              alt="Logo PGRI / Satuan Pendidikan"
+              className="w-20 h-20 block mx-auto object-contain object-center"
+            />
+          </div>
+          <h3 className="w-full text-center text-[11.5px] sm:text-[13px] uppercase font-extrabold tracking-[0.025em] text-slate-700 leading-snug whitespace-nowrap">
             YAYASAN PERWAKILAN YPLP PGRI KABUPATEN PANGANDARAN
           </h3>
-          <h1 className="font-display font-extrabold text-[22px] sm:text-[26px] text-slate-900 uppercase tracking-[0.02em] leading-[1.25] mt-1 whitespace-nowrap">
+          <h1 className="w-full text-center font-display font-extrabold text-[22px] sm:text-[25px] text-slate-900 uppercase tracking-[0.02em] leading-[1.25] mt-0.5 whitespace-nowrap">
             LAPORAN CAPAIAN PEMBELAJARAN
           </h1>
-          <h2 className="font-display font-bold text-[15.5px] sm:text-[18.5px] text-emerald-700 uppercase tracking-[0.03em] leading-[1.3] mt-0.5 whitespace-nowrap">
+          <h2 className="w-full text-center font-display font-bold text-[15px] sm:text-[18px] text-emerald-700 uppercase tracking-[0.025em] leading-[1.3] mt-0.5 whitespace-nowrap">
             TAMAN KANAK-KANAK (PAUD MERDEKA)
           </h2>
 
           {/* Garis Pita Aksen Jilid */}
-          <div className="w-56 h-1.5 rounded-full bg-gradient-to-r from-emerald-600 via-amber-400 to-rose-500 my-2 print-exact-colors" />
+          <div className="w-full flex items-center justify-center my-2">
+            <div className="w-56 h-1.5 rounded-full bg-gradient-to-r from-emerald-600 via-amber-400 to-rose-500 print-exact-colors" />
+          </div>
 
           {/* Ornamen Ilustrasi Anak TK Atas */}
-          <div className="w-full max-w-[460px] mx-auto rounded-2xl overflow-hidden bg-white">
-            <img
-              src={tkCoverKidsTop}
-              alt="Ilustrasi Anak TK Ceria Bermain dan Belajar"
-              className="w-full h-28 sm:h-32 object-contain mx-auto"
-            />
+          <div className="w-full flex items-center justify-center">
+            <div className="w-full max-w-[460px] mx-auto rounded-2xl overflow-hidden bg-white">
+              <img
+                src={tkCoverKidsTop}
+                alt="Ilustrasi Anak TK Ceria Bermain dan Belajar"
+                className="w-full h-28 sm:h-32 block object-contain object-center mx-auto"
+              />
+            </div>
           </div>
         </div>
 
         {/* Bagian Tengah: Plakat Identitas Murid ala Cover Jilid */}
-        <div className="my-3 px-6 py-5 sm:px-8 sm:py-6 rounded-3xl bg-amber-50/90 border-2 border-amber-400 w-full max-w-[560px] mx-auto space-y-3 shadow-xs print-exact-colors">
-          <img
-            src={student.fotoUrl || createAvatarFallbackDataUrl(student)}
-            alt={student.namaLengkap}
-            onError={(e) => {
-              const fallback = createAvatarFallbackDataUrl(student);
-              if (e.currentTarget.src !== fallback) {
-                e.currentTarget.src = fallback;
-              }
-            }}
-            className="w-24 h-24 sm:w-28 sm:h-28 mx-auto rounded-full bg-white p-1 border-2 border-emerald-500 object-cover shadow-sm"
-          />
-          <div>
-            <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
+        <div className="my-3 px-6 py-5 sm:px-8 sm:py-6 rounded-3xl bg-amber-50/90 border-2 border-amber-400 w-full max-w-[560px] mx-auto flex flex-col items-center text-center space-y-3 shadow-xs box-border print-exact-colors">
+          <div className="w-full flex items-center justify-center">
+            <img
+              src={student.fotoUrl || createAvatarFallbackDataUrl(student)}
+              alt={student.namaLengkap}
+              onError={(e) => {
+                const fallback = createAvatarFallbackDataUrl(student);
+                if (e.currentTarget.src !== fallback) {
+                  e.currentTarget.src = fallback;
+                }
+              }}
+              className="w-24 h-24 sm:w-28 sm:h-28 block mx-auto rounded-full bg-white p-1 border-2 border-emerald-500 object-cover object-center shadow-sm"
+            />
+          </div>
+          <div className="w-full text-center">
+            <span className="w-full text-center text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
               Nama Lengkap Murid
             </span>
-            <span className="font-display font-extrabold text-[20px] sm:text-[22px] text-slate-900 block mt-0.5 leading-snug">
+            <span className="w-full text-center font-display font-extrabold text-[20px] sm:text-[22px] text-slate-900 block mt-0.5 leading-snug">
               {student.namaLengkap}
             </span>
           </div>
-          <div>
-            <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
+          <div className="w-full text-center">
+            <span className="w-full text-center text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
               Nomor Induk Siswa Nasional (NISN)
             </span>
-            <span className="font-extrabold text-[16px] sm:text-[18px] text-slate-800 block mt-0.5 tracking-wide whitespace-nowrap">
+            <span className="w-full text-center font-extrabold text-[16px] sm:text-[18px] text-slate-800 block mt-0.5 tracking-wide whitespace-nowrap">
               {student.nisn}
             </span>
           </div>
-          <div className="flex flex-col items-center">
-            <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
+          <div className="w-full flex flex-col items-center text-center">
+            <span className="w-full text-center text-xs font-extrabold text-slate-500 uppercase tracking-wider block whitespace-nowrap">
               Kelompok Belajar
             </span>
             <span
               data-word-badge="true"
-              className="font-extrabold text-[13.5px] sm:text-[15px] text-emerald-900 bg-emerald-100 border border-emerald-300 px-5 py-1.5 rounded-full inline-flex items-center justify-center whitespace-nowrap mt-1"
+              className="font-extrabold text-[13.5px] sm:text-[15px] text-emerald-900 bg-emerald-100 border border-emerald-300 px-5 py-1.5 rounded-full inline-flex items-center justify-center whitespace-nowrap mt-1 mx-auto"
             >
               {`Kelompok ${student.kelompok} (Usia ${student.kelompok === 'A' ? '4-5 Tahun' : '5-6 Tahun'})`}
             </span>
@@ -660,23 +668,25 @@ export const RaportView: React.FC<RaportViewProps> = ({
         </div>
 
         {/* Bagian Bawah: Ornamen Taman Anak TK + Identitas Satuan PAUD */}
-        <div className="w-full flex flex-col items-center gap-2.5">
-          <div className="w-full max-w-[500px] mx-auto rounded-2xl overflow-hidden bg-white">
-            <img
-              src={tkCoverKidsBottom}
-              alt="Ornamen Taman Bermain dan Belajar Anak TK"
-              className="w-full h-24 sm:h-28 object-contain mx-auto"
-            />
+        <div className="w-full flex flex-col items-center justify-center text-center gap-2.5">
+          <div className="w-full flex items-center justify-center">
+            <div className="w-full max-w-[500px] mx-auto rounded-2xl overflow-hidden bg-white">
+              <img
+                src={tkCoverKidsBottom}
+                alt="Ornamen Taman Bermain dan Belajar Anak TK"
+                className="w-full h-24 sm:h-28 block object-contain object-center mx-auto"
+              />
+            </div>
           </div>
 
-          <div className="w-full max-w-[620px] mx-auto pt-3.5 pb-1 border-t-2 border-emerald-200 text-center space-y-1">
-            <p className="font-display font-extrabold text-[16px] sm:text-[18px] text-emerald-900 uppercase tracking-wide whitespace-nowrap">
+          <div className="w-full mx-auto pt-3 border-t-2 border-emerald-200 text-center flex flex-col items-center space-y-1">
+            <p className="w-full text-center font-display font-extrabold text-[16px] sm:text-[18px] text-emerald-900 uppercase tracking-wide whitespace-nowrap">
               {schoolProfile.namaSekolah}
             </p>
-            <p className="text-[12px] sm:text-[13.5px] font-semibold text-slate-700 leading-snug">
+            <p className="w-full text-center text-[9.5px] sm:text-[10.5px] font-semibold text-slate-700 leading-snug whitespace-nowrap">
               {schoolProfile.alamat}, {schoolProfile.kecamatan}, {schoolProfile.kota}
             </p>
-            <p className="pt-0.5 text-[14px] sm:text-[15.5px] font-extrabold text-amber-700 whitespace-nowrap">
+            <p className="w-full text-center pt-0.5 text-[14px] sm:text-[15px] font-extrabold text-amber-700 whitespace-nowrap">
               Tahun Ajaran {schoolProfile.tahunAjaran}
             </p>
           </div>

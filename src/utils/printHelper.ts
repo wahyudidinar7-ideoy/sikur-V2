@@ -240,10 +240,21 @@ function appendSmartCanvasPagesToPdf(
       );
     }
 
-    const sliceHeightMm = sliceHeightPx / pxPerMm;
+    let drawWidthMm = printableWidthMm;
+    let drawHeightMm = sliceHeightPx / pxPerMm;
+    if (centerSinglePageVertically && validSlices.length === 1 && drawHeightMm > printableHeightMm) {
+      const fitScale = printableHeightMm / drawHeightMm;
+      drawWidthMm = printableWidthMm * fitScale;
+      drawHeightMm = printableHeightMm;
+    }
+
+    const leftMm =
+      centerSinglePageVertically && validSlices.length === 1
+        ? marginMm + (printableWidthMm - drawWidthMm) / 2
+        : marginMm;
     const topMm =
-      centerSinglePageVertically && validSlices.length === 1 && sliceHeightMm < printableHeightMm
-        ? marginMm + (printableHeightMm - sliceHeightMm) / 2
+      centerSinglePageVertically && validSlices.length === 1 && drawHeightMm < printableHeightMm
+        ? marginMm + (printableHeightMm - drawHeightMm) / 2
         : marginMm;
     const imgData = sliceCanvas.toDataURL('image/jpeg', 0.94);
 
@@ -255,10 +266,10 @@ function appendSmartCanvasPagesToPdf(
     pdf.addImage(
       imgData,
       'JPEG',
-      marginMm,
+      leftMm,
       topMm,
-      printableWidthMm,
-      sliceHeightMm,
+      drawWidthMm,
+      drawHeightMm,
       undefined,
       'FAST'
     );
@@ -372,14 +383,19 @@ async function buildPdfDocument(
         target.style.padding = '0px';
         target.style.margin = '0px';
         target.style.width = '100%';
+        target.style.display = 'flex';
+        target.style.justifyContent = 'center';
+        target.style.alignItems = 'center';
         const preRect = target.getBoundingClientRect();
         const coverW = Math.max(1, Math.ceil(preRect.width));
-        const coverTargetHeight = Math.floor(coverW * (printableHeightMm / printableWidthMm) * 0.98);
+        const coverTargetHeight = Math.floor(coverW * (printableHeightMm / printableWidthMm));
         coverSheet.style.width = '100%';
         coverSheet.style.maxWidth = '100%';
         coverSheet.style.minHeight = `${coverTargetHeight}px`;
         coverSheet.style.height = `${coverTargetHeight}px`;
         coverSheet.style.margin = '0 auto';
+        coverSheet.style.boxSizing = 'border-box';
+        coverSheet.style.boxShadow = 'none';
         await waitForFontsAndLayout();
       } else {
         const prevPadding = target.style.padding;
