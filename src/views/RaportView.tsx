@@ -55,44 +55,67 @@ type NarrativeFieldKey =
 const CAPAIAN_ASPECTS: {
   key: keyof AssessmentRecord['ratings'];
   narasiKey: NarrativeFieldKey;
+  number: string;
   title: string;
+  subtitle?: string;
   color: string;
+  accentBorder: string;
+  numBadgeClass: string;
 }[] = [
   {
     key: 'agamaBudiPekerti',
     narasiKey: 'narasiAgamaBudiPekerti',
-    title: '1. Nilai Agama dan Budi Pekerti',
-    color: 'text-emerald-800',
+    number: '1',
+    title: 'Nilai Agama dan Budi Pekerti',
+    color: 'text-emerald-900',
+    accentBorder: 'border-l-emerald-500',
+    numBadgeClass: 'bg-emerald-600 text-white',
   },
   {
     key: 'jatiDiri',
     narasiKey: 'narasiJatiDiri',
-    title: '2. Jati Diri (Kemandirian & Regulasi Diri)',
-    color: 'text-sky-800',
+    number: '2',
+    title: 'Jati Diri (Kemandirian & Regulasi Diri)',
+    color: 'text-sky-900',
+    accentBorder: 'border-l-sky-500',
+    numBadgeClass: 'bg-sky-600 text-white',
   },
   {
     key: 'literasiSteam',
     narasiKey: 'narasiLiterasiSteam',
-    title: '3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa & Seni (STEAM)',
-    color: 'text-purple-800',
+    number: '3',
+    title: 'Dasar-Dasar Literasi & STEAM',
+    subtitle: 'Matematika, Sains, Teknologi, Rekayasa & Seni',
+    color: 'text-purple-900',
+    accentBorder: 'border-l-purple-500',
+    numBadgeClass: 'bg-purple-600 text-white',
   },
   {
     key: 'motorik',
     narasiKey: 'narasiMotorik',
-    title: '4. Keterampilan Fisik Motorik (Kasar & Halus)',
+    number: '4',
+    title: 'Keterampilan Fisik Motorik (Kasar & Halus)',
     color: 'text-amber-900',
+    accentBorder: 'border-l-amber-500',
+    numBadgeClass: 'bg-amber-600 text-white',
   },
   {
     key: 'sosialEmosional',
     narasiKey: 'narasiSosialEmosional',
-    title: '5. Sosial Emosional & Gotong Royong',
-    color: 'text-pink-800',
+    number: '5',
+    title: 'Sosial Emosional & Gotong Royong',
+    color: 'text-pink-900',
+    accentBorder: 'border-l-pink-500',
+    numBadgeClass: 'bg-pink-600 text-white',
   },
   {
     key: 'bahasa',
     narasiKey: 'narasiBahasa',
-    title: '6. Kemampuan Bahasa & Komunikasi',
-    color: 'text-blue-800',
+    number: '6',
+    title: 'Kemampuan Bahasa & Komunikasi',
+    color: 'text-blue-900',
+    accentBorder: 'border-l-blue-500',
+    numBadgeClass: 'bg-blue-600 text-white',
   },
 ];
 
@@ -665,17 +688,17 @@ export const RaportView: React.FC<RaportViewProps> = ({
     const ratingCode = summary.hasData ? summary.rating : (raport.nilaiCapaian?.[aspectKey] || summary.rating);
     const meta = ASSESSMENT_RATING_META[ratingCode];
     return (
-      <div className={`inline-flex flex-wrap items-center gap-1.5 ${compact ? 'text-[9.5px]' : 'text-[10.5px]'}`}>
+      <div className={`inline-flex flex-wrap items-center gap-2 ${compact ? 'text-[9.5pt]' : 'text-[10pt]'}`}>
         <span
           data-word-badge="true"
-          className={`px-2 py-0.5 rounded-full border font-extrabold whitespace-nowrap print-exact-colors ${meta.badgeClass}`}
+          className={`px-2.5 py-0.5 rounded-full border font-bold tracking-wide whitespace-nowrap leading-snug print-exact-colors ${meta.badgeClass}`}
         >
           {meta.code} · {meta.label}
         </span>
-        <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap">
+        <span className="text-[9pt] font-medium text-slate-500 whitespace-nowrap leading-snug">
           {summary.hasData
-            ? `(Otomatis dari ${summary.count} asesmen)`
-            : '(Default · belum ada asesmen)'}
+            ? `Otomatis dari ${summary.count} asesmen`
+            : 'Default · belum ada asesmen'}
         </span>
       </div>
     );
@@ -834,8 +857,8 @@ export const RaportView: React.FC<RaportViewProps> = ({
         </div>
 
         {/* 6 ELEMEN NARASI */}
-        <div className="space-y-3">
-          <h3 className="font-display font-bold text-sm uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1 flex items-center gap-2">
+        <div className="space-y-4">
+          <h3 className="font-display font-bold text-[13pt] uppercase tracking-wider text-slate-800 border-b-2 border-slate-200 pb-1.5 flex items-center gap-2">
             <span>🌟</span>
             <span>I. Capaian Pembelajaran Kurikulum Merdeka PAUD</span>
           </h3>
@@ -845,31 +868,54 @@ export const RaportView: React.FC<RaportViewProps> = ({
             return (
               <div
                 key={sec.key}
-                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs break-inside-avoid flex flex-row items-start gap-3.5"
+                className={`p-4 rounded-2xl bg-white border border-slate-200 border-l-4 ${sec.accentBorder} break-inside-avoid space-y-3 print-exact-colors`}
               >
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className={`font-bold text-xs ${sec.color}`}>{sec.title}</span>
+                {/* Full-width single-line header bar */}
+                <div className="border-b border-slate-200/80 pb-2.5 space-y-1.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-lg font-display font-extrabold text-[11pt] flex items-center justify-center shrink-0 print-exact-colors ${sec.numBadgeClass}`}
+                    >
+                      {sec.number}
+                    </span>
+                    <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className={`font-display font-bold text-[12.5pt] leading-tight whitespace-nowrap ${sec.color}`}>
+                        {sec.title}
+                      </span>
+                      {sec.subtitle && (
+                        <span className="text-[9.5pt] font-medium text-slate-500 whitespace-nowrap">
+                          ({sec.subtitle})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="pl-8">
                     {renderElementRatingBadge(student, sec.key, raport, true)}
                   </div>
-                  <p className="text-slate-700 leading-relaxed text-justify">{raport[sec.narasiKey]}</p>
                 </div>
-                <div className="w-24 shrink-0 text-center space-y-1">
-                  <img
-                    src={media.src}
-                    alt={media.caption}
-                    onError={(e) => {
-                      if (e.currentTarget.src !== media.fallbackSrc) {
-                        e.currentTarget.src = media.fallbackSrc;
-                      }
-                    }}
-                    className={`w-24 h-24 rounded-xl object-cover border bg-white mx-auto ${
-                      media.isArtwork ? 'border-slate-300' : 'border-amber-200 p-1 bg-amber-50/60'
-                    }`}
-                  />
-                  <span className="text-[9px] text-slate-500 font-semibold leading-tight block">
-                    {media.caption}
-                  </span>
+
+                {/* Narrative (12pt) + Artwork photo */}
+                <div className="flex flex-row items-start gap-4">
+                  <p className="flex-1 min-w-0 font-sans text-[12pt] text-slate-800 leading-[1.68] text-justify tracking-[0.005em]">
+                    {raport[sec.narasiKey]}
+                  </p>
+                  <div className="w-24 shrink-0 text-center space-y-1 pt-0.5">
+                    <img
+                      src={media.src}
+                      alt={media.caption}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== media.fallbackSrc) {
+                          e.currentTarget.src = media.fallbackSrc;
+                        }
+                      }}
+                      className={`w-24 h-24 rounded-xl object-cover border bg-white mx-auto ${
+                        media.isArtwork ? 'border-slate-300' : 'border-amber-200 p-1 bg-amber-50/60'
+                      }`}
+                    />
+                    <span className="text-[9px] text-slate-500 font-semibold leading-tight block">
+                      {media.caption}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -877,13 +923,17 @@ export const RaportView: React.FC<RaportViewProps> = ({
         </div>
 
         {/* II. PROYEK P5 */}
-        <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-1.5 break-inside-avoid print-exact-colors">
-          <span className="font-display font-bold text-xs uppercase text-amber-900 block">
+        <div className="p-4 rounded-2xl bg-amber-50/75 border border-amber-200 border-l-4 border-l-amber-500 space-y-2.5 break-inside-avoid print-exact-colors">
+          <span className="font-display font-bold text-[12.5pt] uppercase tracking-wide text-amber-900 block border-b border-amber-200/80 pb-1.5">
             II. Proyek Penguatan Profil Pelajar Pancasila (P5)
           </span>
-          <div className="font-bold text-slate-800">Tema Proyek: {raport.proyekP5.judul}</div>
-          <p className="text-slate-700 leading-relaxed text-justify text-[11px]">{raport.proyekP5.deskripsi}</p>
-          <div className="text-[11px] font-bold text-emerald-800 bg-emerald-100/70 px-2.5 py-1 rounded-lg inline-block">
+          <div className="font-bold text-[12pt] text-slate-900 leading-snug">
+            Tema Proyek: {raport.proyekP5.judul}
+          </div>
+          <p className="font-sans text-[12pt] text-slate-800 leading-[1.68] text-justify">
+            {raport.proyekP5.deskripsi}
+          </p>
+          <div className="text-[10.5pt] font-bold text-emerald-900 bg-emerald-100/80 border border-emerald-200 px-3 py-1 rounded-lg inline-block">
             Predikat Capaian: {raport.proyekP5.capaian}
           </div>
         </div>
@@ -939,43 +989,51 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
         {/* V. Refleksi & Saran */}
         <div className="space-y-3 break-inside-avoid">
-          <div className="p-3.5 rounded-2xl bg-rose-50/60 border border-rose-200 text-xs">
-            <span className="font-bold text-rose-900 block mb-1">Refleksi & Apresiasi Guru Pamong:</span>
-            <p className="text-slate-700 italic leading-relaxed text-[11px]">"{raport.refleksiGuru}"</p>
+          <div className="p-4 rounded-2xl bg-rose-50/65 border border-rose-200 border-l-4 border-l-rose-400 print-exact-colors">
+            <span className="font-display font-bold text-[11.5pt] text-rose-900 block mb-1.5">
+              Refleksi &amp; Apresiasi Guru Pamong:
+            </span>
+            <p className="font-sans text-[12pt] text-slate-800 italic leading-[1.68]">
+              "{raport.refleksiGuru}"
+            </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-sky-50/60 border border-sky-200 text-xs">
-            <span className="font-bold text-sky-900 block mb-1">Saran & Kolaborasi untuk Orang Tua di Rumah:</span>
-            <p className="text-slate-700 leading-relaxed text-[11px]">{raport.saranOrangTua}</p>
+          <div className="p-4 rounded-2xl bg-sky-50/65 border border-sky-200 border-l-4 border-l-sky-400 print-exact-colors">
+            <span className="font-display font-bold text-[11.5pt] text-sky-900 block mb-1.5">
+              Saran &amp; Kolaborasi untuk Orang Tua di Rumah:
+            </span>
+            <p className="font-sans text-[12pt] text-slate-800 leading-[1.68]">
+              {raport.saranOrangTua}
+            </p>
           </div>
         </div>
 
         {/* Tanda Tangan */}
-        <div className="pt-6 border-t border-slate-300 grid grid-cols-3 text-center text-xs font-sans break-inside-avoid">
+        <div className="pt-8 border-t border-slate-300 grid grid-cols-3 gap-4 text-center text-[12pt] leading-[1.55] font-sans break-inside-avoid">
           <div>
-            <p className="text-slate-600 mb-14">
+            <p className="text-slate-700 mb-16">
               Mengetahui,<br />
               Orang Tua / Wali Murid
             </p>
-            <p className="font-bold underline text-slate-900">( ......................................... )</p>
-            <p className="text-[10px] text-slate-500">Tanda Tangan & Nama Terang</p>
+            <p className="font-bold underline text-slate-900 whitespace-nowrap">( .................................... )</p>
+            <p className="text-[11pt] text-slate-600 mt-0.5">Tanda Tangan &amp; Nama Terang</p>
           </div>
           <div>
-            <p className="text-slate-600 mb-14">
+            <p className="text-slate-700 mb-16">
               {raport.tempatTanggalRapor}<br />
               Guru Pamong / Kelas
             </p>
             <p className="font-bold underline text-slate-900">{teacherName}</p>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[11pt] text-slate-600 mt-0.5">
               Guru Kelas {student.kelompok}{teacher?.nip && teacher.nip !== '-' ? ` • NIP. ${teacher.nip}` : ''}
             </p>
           </div>
           <div>
-            <p className="text-slate-600 mb-14">
+            <p className="text-slate-700 mb-16">
               Mengetahui,<br />
               Kepala {schoolProfile.namaSekolah}
             </p>
             <p className="font-bold underline text-slate-900">{principal.nama}</p>
-            <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
+            <p className="text-[11pt] text-slate-600 mt-0.5">NIP. {principal.nip}</p>
           </div>
         </div>
       </div>
@@ -1169,7 +1227,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
           {/* 6 ELEMEN NARASI CAPAIAN PEMBELAJARAN */}
           <div className="space-y-4">
-            <h3 className="font-display font-bold text-sm uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1 flex items-center gap-2">
+            <h3 className="font-display font-bold text-[13pt] uppercase tracking-wider text-slate-800 border-b-2 border-slate-200 pb-1.5 flex items-center gap-2">
               <span>🌟</span>
               <span>I. Capaian Pembelajaran Kurikulum Merdeka PAUD</span>
             </h3>
@@ -1179,63 +1237,86 @@ export const RaportView: React.FC<RaportViewProps> = ({
               return (
                 <div
                   key={sec.key}
-                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row items-start gap-4"
+                  className={`p-5 rounded-2xl bg-white border border-slate-200 border-l-4 ${sec.accentBorder} shadow-2xs space-y-3.5`}
                 >
-                  <div className="flex-1 min-w-0 space-y-1.5 w-full">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={`font-bold text-xs ${sec.color}`}>{sec.title}</span>
+                  {/* Full-width clean single-line header */}
+                  <div className="border-b border-slate-200/80 pb-2.5 space-y-1.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-lg font-display font-extrabold text-[11.5pt] flex items-center justify-center shrink-0 shadow-2xs ${sec.numBadgeClass}`}
+                      >
+                        {sec.number}
+                      </span>
+                      <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className={`font-display font-bold text-[13pt] leading-tight whitespace-nowrap ${sec.color}`}>
+                          {sec.title}
+                        </span>
+                        {sec.subtitle && (
+                          <span className="text-[10pt] font-medium text-slate-500 whitespace-nowrap">
+                            ({sec.subtitle})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="pl-9">
                       {renderElementRatingBadge(activeStudent, sec.key, formData)}
                     </div>
-                    {isEditing ? (
-                      <textarea
-                        rows={3}
-                        value={formData[sec.narasiKey]}
-                        onChange={(e) => setFormData({ ...formData, [sec.narasiKey]: e.target.value })}
-                        className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs leading-relaxed"
-                      />
-                    ) : (
-                      <p className="text-slate-700 leading-relaxed text-justify">
-                        {formData[sec.narasiKey]}
-                      </p>
-                    )}
                   </div>
-                  <div className="w-28 shrink-0 text-center space-y-1.5 self-center sm:self-start">
-                    <img
-                      src={media.src}
-                      alt={media.caption}
-                      onError={(e) => {
-                        if (e.currentTarget.src !== media.fallbackSrc) {
-                          e.currentTarget.src = media.fallbackSrc;
-                        }
-                      }}
-                      className={`w-24 h-24 rounded-xl object-cover border bg-white mx-auto shadow-2xs ${
-                        media.isArtwork ? 'border-slate-300' : 'border-amber-200 p-1 bg-amber-50/60'
-                      }`}
-                    />
-                    <span className="text-[10px] text-slate-500 font-semibold leading-tight block">
-                      {media.caption}
-                    </span>
-                    <div className="no-print flex items-center justify-center gap-1 pt-0.5">
-                      <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] inline-flex items-center gap-1 shadow-2xs transition-colors">
-                        <Upload className="w-3 h-3" />
-                        <span>{media.isArtwork ? 'Ganti' : 'Upload Foto'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => handleUploadCapaianPhoto(sec.key, e)}
-                          className="hidden"
+
+                  {/* Narrative (12pt) + Artwork photo */}
+                  <div className="flex flex-col sm:flex-row items-start gap-5">
+                    <div className="flex-1 min-w-0 w-full">
+                      {isEditing ? (
+                        <textarea
+                          rows={4}
+                          value={formData[sec.narasiKey]}
+                          onChange={(e) => setFormData({ ...formData, [sec.narasiKey]: e.target.value })}
+                          className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-sans text-[12pt] text-slate-800 leading-[1.68] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
                         />
-                      </label>
-                      {media.isArtwork && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveCapaianPhoto(sec.key)}
-                          title="Hapus foto hasil karya"
-                          className="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                      ) : (
+                        <p className="font-sans text-[12pt] text-slate-800 leading-[1.68] text-justify tracking-[0.005em]">
+                          {formData[sec.narasiKey]}
+                        </p>
                       )}
+                    </div>
+                    <div className="w-28 shrink-0 text-center space-y-1.5 self-center sm:self-start">
+                      <img
+                        src={media.src}
+                        alt={media.caption}
+                        onError={(e) => {
+                          if (e.currentTarget.src !== media.fallbackSrc) {
+                            e.currentTarget.src = media.fallbackSrc;
+                          }
+                        }}
+                        className={`w-24 h-24 rounded-xl object-cover border bg-white mx-auto shadow-2xs ${
+                          media.isArtwork ? 'border-slate-300' : 'border-amber-200 p-1 bg-amber-50/60'
+                        }`}
+                      />
+                      <span className="text-[10px] text-slate-500 font-semibold leading-tight block">
+                        {media.caption}
+                      </span>
+                      <div className="no-print flex items-center justify-center gap-1 pt-0.5">
+                        <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] inline-flex items-center gap-1 shadow-2xs transition-colors">
+                          <Upload className="w-3 h-3" />
+                          <span>{media.isArtwork ? 'Ganti' : 'Upload Foto'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleUploadCapaianPhoto(sec.key, e)}
+                            className="hidden"
+                          />
+                        </label>
+                        {media.isArtwork && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCapaianPhoto(sec.key)}
+                            title="Hapus foto hasil karya"
+                            className="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1244,9 +1325,9 @@ export const RaportView: React.FC<RaportViewProps> = ({
           </div>
 
           {/* II. PROYEK PROFIL PELAJAR PANCASILA (P5) */}
-          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-display font-bold text-xs uppercase text-amber-900 block">
+          <div className="p-5 rounded-2xl bg-amber-50/75 border border-amber-200 border-l-4 border-l-amber-500 space-y-3 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-2">
+              <span className="font-display font-bold text-[12.5pt] uppercase tracking-wide text-amber-900 block">
                 II. Proyek Penguatan Profil Pelajar Pancasila (P5)
               </span>
               {!isEditing && (
@@ -1333,7 +1414,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
                         proyekP5: { ...formData.proyekP5, deskripsi: e.target.value },
                       })
                     }
-                    className="w-full p-2.5 bg-white border border-amber-300 rounded-xl text-xs leading-relaxed"
+                    className="w-full p-3 bg-white border border-amber-300 rounded-xl font-sans text-[12pt] text-slate-800 leading-[1.68]"
                   />
                 </div>
 
@@ -1356,13 +1437,13 @@ export const RaportView: React.FC<RaportViewProps> = ({
               </div>
             ) : (
               <>
-                <div className="font-bold text-slate-800">
+                <div className="font-bold text-[12pt] text-slate-900 leading-snug">
                   Tema Proyek: {formData.proyekP5.judul}
                 </div>
-                <p className="text-slate-700 leading-relaxed text-justify text-[11px]">
+                <p className="font-sans text-[12pt] text-slate-800 leading-[1.68] text-justify">
                   {formData.proyekP5.deskripsi}
                 </p>
-                <div className="text-[11px] font-bold text-emerald-800 bg-emerald-100/70 px-2.5 py-1 rounded-lg inline-block">
+                <div className="text-[10.5pt] font-bold text-emerald-900 bg-emerald-100/80 border border-emerald-200 px-3 py-1 rounded-lg inline-block">
                   Predikat Capaian: {formData.proyekP5.capaian}
                 </div>
               </>
@@ -1648,37 +1729,37 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
           {/* V. REFLEKSI GURU & SARAN ORANG TUA */}
           <div className="space-y-3">
-            <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-200 text-xs">
-              <span className="font-bold text-rose-900 block mb-1">
-                Refleksi & Apresiasi Guru Pamong:
+            <div className="p-4 rounded-2xl bg-rose-50/65 border border-rose-200 border-l-4 border-l-rose-400">
+              <span className="font-display font-bold text-[11.5pt] text-rose-900 block mb-1.5">
+                Refleksi &amp; Apresiasi Guru Pamong:
               </span>
               {isEditing ? (
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={formData.refleksiGuru}
                   onChange={(e) => setFormData({ ...formData, refleksiGuru: e.target.value })}
-                  className="w-full p-2 bg-white border border-slate-200 rounded-xl text-xs"
+                  className="w-full p-3 bg-white border border-rose-200 rounded-xl font-sans text-[12pt] text-slate-800 leading-[1.68]"
                 />
               ) : (
-                <p className="text-slate-700 italic leading-relaxed text-[11px]">
+                <p className="font-sans text-[12pt] text-slate-800 italic leading-[1.68]">
                   "{formData.refleksiGuru}"
                 </p>
               )}
             </div>
 
-            <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-200 text-xs">
-              <span className="font-bold text-sky-900 block mb-1">
-                Saran & Kolaborasi untuk Orang Tua di Rumah:
+            <div className="p-4 rounded-2xl bg-sky-50/65 border border-sky-200 border-l-4 border-l-sky-400">
+              <span className="font-display font-bold text-[11.5pt] text-sky-900 block mb-1.5">
+                Saran &amp; Kolaborasi untuk Orang Tua di Rumah:
               </span>
               {isEditing ? (
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={formData.saranOrangTua}
                   onChange={(e) => setFormData({ ...formData, saranOrangTua: e.target.value })}
-                  className="w-full p-2 bg-white border border-slate-200 rounded-xl text-xs"
+                  className="w-full p-3 bg-white border border-sky-200 rounded-xl font-sans text-[12pt] text-slate-800 leading-[1.68]"
                 />
               ) : (
-                <p className="text-slate-700 leading-relaxed text-[11px]">
+                <p className="font-sans text-[12pt] text-slate-800 leading-[1.68]">
                   {formData.saranOrangTua}
                 </p>
               )}
@@ -1686,40 +1767,40 @@ export const RaportView: React.FC<RaportViewProps> = ({
           </div>
 
           {/* LEMBAR TANDA TANGAN 3 PIHAK: Ortu, Guru, Kepala Sekolah */}
-          <div className="pt-8 border-t border-slate-300 grid grid-cols-3 text-center text-xs font-sans">
+          <div className="pt-8 border-t border-slate-300 grid grid-cols-3 gap-4 text-center text-[12pt] leading-[1.55] font-sans">
             <div>
-              <p className="text-slate-600 mb-14">
+              <p className="text-slate-700 mb-16">
                 Mengetahui,<br />
                 Orang Tua / Wali Murid
               </p>
-              <p className="font-bold underline text-slate-900">
-                ( ......................................... )
+              <p className="font-bold underline text-slate-900 whitespace-nowrap">
+                ( .................................... )
               </p>
-              <p className="text-[10px] text-slate-500">Tanda Tangan & Nama Terang</p>
+              <p className="text-[11pt] text-slate-600 mt-0.5">Tanda Tangan &amp; Nama Terang</p>
             </div>
 
             <div>
-              <p className="text-slate-600 mb-14">
+              <p className="text-slate-700 mb-16">
                 {formData.tempatTanggalRapor}<br />
                 Guru Pamong / Kelas
               </p>
               <p className="font-bold underline text-slate-900">
                 {classTeacherName}
               </p>
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[11pt] text-slate-600 mt-0.5">
                 Guru Kelas {activeStudent.kelompok}{classTeacher?.nip && classTeacher.nip !== '-' ? ` • NIP. ${classTeacher.nip}` : ''}
               </p>
             </div>
 
             <div>
-              <p className="text-slate-600 mb-14">
+              <p className="text-slate-700 mb-16">
                 Mengetahui,<br />
                 Kepala {schoolProfile.namaSekolah}
               </p>
               <p className="font-bold underline text-slate-900">
                 {principal.nama}
               </p>
-              <p className="text-[10px] text-slate-500">NIP. {principal.nip}</p>
+              <p className="text-[11pt] text-slate-600 mt-0.5">NIP. {principal.nip}</p>
             </div>
           </div>
 
