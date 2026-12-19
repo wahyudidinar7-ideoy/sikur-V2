@@ -117,6 +117,11 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   const [copyTargetKegiatan, setCopyTargetKegiatan] = useState<string>('');
   const [copyIncludeAnekdot, setCopyIncludeAnekdot] = useState<boolean>(true);
   const [copyIncludeKarya, setCopyIncludeKarya] = useState<boolean>(true);
+  const [showDeleteKaryaConfirm, setShowDeleteKaryaConfirm] = useState<boolean>(false);
+
+  const hasHasilKarya = Boolean(
+    namaKarya.trim() || fotoKarya.trim() || deskripsiKarya.trim() || analisisCapaian.trim()
+  );
 
   const DEFAULT_RATINGS: AssessmentRecord['ratings'] = {
     agamaBudiPekerti: 'BSH',
@@ -337,17 +342,35 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
     const deletedId = deleteTarget.id;
     const deletedStudentId = deleteTarget.studentId;
     setDeleteTarget(null);
+    setShowDeleteKaryaConfirm(false);
 
     if (onDeleteAssessment) {
       onDeleteAssessment(deletedId);
     }
 
     if (deletedStudentId === activeStudent.id && selectedRecordId === deletedId) {
-      const remaining = getSortedAssessmentsForStudent(activeStudent.id).filter(a => a.id !== deletedId);
-      if (remaining.length > 0) {
-        loadRecordIntoForm(remaining[0]);
-      } else {
-        resetFormForNewAssessment(activeStudent);
+      setNamaKarya('');
+      setFotoKarya('');
+      setDeskripsiKarya('');
+      setAnalisisCapaian('');
+      resetFormForNewAssessment(activeStudent);
+    }
+  };
+
+  const handleConfirmDeleteHasilKarya = () => {
+    setNamaKarya('');
+    setFotoKarya('');
+    setDeskripsiKarya('');
+    setAnalisisCapaian('');
+    setShowDeleteKaryaConfirm(false);
+
+    if (selectedRecordId) {
+      const existing = assessments.find(a => a.id === selectedRecordId);
+      if (existing && existing.hasilKarya) {
+        onSaveAssessment({
+          ...existing,
+          hasilKarya: undefined
+        });
       }
     }
   };
@@ -1198,14 +1221,27 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
 
               {/* SECTION 3: HASIL KARYA ANAK */}
               <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display font-bold text-sm text-slate-800 flex items-center gap-2">
                     <span>🖼️</span>
                     <span>C. Penilaian Hasil Karya Anak</span>
                   </h3>
-                  <span className="text-[10px] text-slate-400 font-semibold">
-                    Opsional jika ada produk seni/balok
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400 font-semibold">
+                      Opsional jika ada produk seni/balok
+                    </span>
+                    {hasHasilKarya && (
+                      <button
+                        type="button"
+                        onClick={() => setShowDeleteKaryaConfirm(true)}
+                        className="px-3 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] inline-flex items-center gap-1 transition-colors"
+                        title="Hapus seluruh data penilaian hasil karya pada asesmen ini"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus Hasil Karya</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Quick preset artwork selector */}
@@ -1643,6 +1679,11 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
                 {activeStudent?.namaLengkap || 'Murid'} ({deleteTarget.tanggal})
               </p>
               <p className="text-slate-700">{deleteTarget.kegiatanNama || 'Kegiatan Pembelajaran Harian'}</p>
+              {deleteTarget.hasilKarya && (
+                <p className="text-[11px] font-semibold text-rose-700 pt-1">
+                  Bagian C. Penilaian Hasil Karya (&ldquo;{deleteTarget.hasilKarya.namaKarya || 'Karya Seni Bermain'}&rdquo;) juga akan otomatis terhapus.
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-1">
@@ -1819,6 +1860,63 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Salin &amp; Simpan Asesmen</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL KONFIRMASI HAPUS HASIL KARYA */}
+      {showDeleteKaryaConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-base text-slate-900">
+                    Hapus Penilaian Hasil Karya?
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Catatan asesmen lainnya tetap tersimpan aman.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDeleteKaryaConfirm(false)}
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-100 text-xs space-y-1">
+              <p className="font-bold text-slate-900">
+                {namaKarya || 'Penilaian Hasil Karya'}
+              </p>
+              <p className="text-slate-700">
+                Nama karya, foto, deskripsi, dan analisis capaian pada asesmen ini akan dihapus.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowDeleteKaryaConfirm(false)}
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteHasilKarya}
+                className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Hasil Karya</span>
               </button>
             </div>
           </div>
