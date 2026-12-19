@@ -19,7 +19,8 @@ import {
   Trash2,
   X,
   Image as ImageIcon,
-  RotateCcw
+  RotateCcw,
+  Copy
 } from 'lucide-react';
 import { RaportNarrative, Student, AssessmentRecord, SchoolProfile, SemesterType, ClassType, Teacher, ProtaItem } from '../types';
 import {
@@ -169,6 +170,15 @@ export const RaportView: React.FC<RaportViewProps> = ({
   const [showLogoModal, setShowLogoModal] = useState(false);
   const [draftCoverLogo, setDraftCoverLogo] = useState<string | null>(null);
   const [isExportingLogo, setIsExportingLogo] = useState(false);
+  const [photoCopyModal, setPhotoCopyModal] = useState<
+    | null
+    | { mode: 'single'; sourceAspectKey: keyof AssessmentRecord['ratings']; photoUrl: string }
+    | { mode: 'all' }
+  >(null);
+  const [copyPhotoElements, setCopyPhotoElements] = useState<(keyof AssessmentRecord['ratings'])[]>([]);
+  const [copyPhotoTargetStudentIds, setCopyPhotoTargetStudentIds] = useState<string[]>([]);
+  const [copyPhotoOnlyEmpty, setCopyPhotoOnlyEmpty] = useState<boolean>(true);
+  const [copyPhotoIncludeSelf, setCopyPhotoIncludeSelf] = useState<boolean>(false);
   const printContentRef = useRef<HTMLDivElement>(null);
 
   const activeCoverLogo = savedCoverLogo || LOGO_PGRI_DATA_URL;
@@ -499,6 +509,123 @@ export const RaportView: React.FC<RaportViewProps> = ({
     delete nextMap[aspectKey];
     persistPhotoMapUpdate(Object.keys(nextMap).length > 0 ? nextMap : undefined);
   };
+
+  const handleOpenSinglePhotoCopy = (
+    sourceAspectKey: keyof AssessmentRecord['ratings'],
+    photoUrl: string
+  ) => {
+    if (!activeStudent) return;
+    setPhotoCopyModal({ mode: 'single', sourceAspectKey, photoUrl });
+    setCopyPhotoElements([sourceAspectKey]);
+    setCopyPhotoTargetStudentIds(classStudents.filter(s => s.id !== activeStudent.id).map(s => s.id));
+    setCopyPhotoOnlyEmpty(true);
+    setCopyPhotoIncludeSelf(false);
+  };
+
+  const handleOpenAllPhotosCopy = () => {
+    if (!activeStudent || !formData?.fotoCapaian) return;
+    const availableKeys = CAPAIAN_ASPECTS
+      .map(a => a.key)
+      .filter(k => Boolean(formData.fotoCapaian?.[k]?.trim()));
+    if (availableKeys.length === 0) return;
+    setPhotoCopyModal({ mode: 'all' });
+    setCopyPhotoElements(availableKeys);
+    setCopyPhotoTargetStudentIds(classStudents.filter(s => s.id !== activeStudent.id).map(s => s.id));
+    setCopyPhotoOnlyEmpty(true);
+    setCopyPhotoIncludeSelf(false);
+  };
+
+  const toggleCopyPhotoElement = (key: keyof AssessmentRecord['ratings']) => {
+    setCopyPhotoElements(prev =>
+      prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]
+    );
+  };
+
+  const toggleCopyPhotoStudent = (id: string) => {
+    setCopyPhotoTargetStudentIds(prev =>
+      prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id]
+    );
+  };
+
+  const handleApplyPhotoCopy = () => {
+    if (!photoCopyModal || !activeStudent || !formData) return;
+    if (copyPhotoElements.length === 0) return;
+
+    const targetIds = new Set<string>(copyPhotoTargetStudentIds);
+    if (copyPhotoIncludeSelf) {
+      targetIds.add(activeStudent.id);
+    }
+    if (targetIds.size === 0) return;
+
+    const updatedMap = new Map<string, RaportNarrative>();
+    raportList.forEach(r => {
+      updatedMap.set(`${r.studentId}__${r.semester}`, r);
+    });
+    // Ensure active student's latest formData is kept as source/base
+    updatedMap.set(`${activeStudent.id}__${selectedSemester}`, {
+      ...formData,
+      tandaTangan: {
+        guruKelas: classTeacherName,
+        kepalaSekolah: principal.nama,
+      },
+    });
+
+    const sourceFotoMap = formData.fotoCapaian || {};
+    let nextActiveFotoMap = formData.fotoCapaian ? { ...formData.fotoCapaian } : undefined;
+
+    targetIds.forEach(targetId => {
+      const student = students.find(s => s.id === targetId);
+      if (!student) return;
+      const mapKey = `${student.id}__${selectedSemester}`;
+      const existing = updatedMap.get(mapKey);
+      const teacherName = getClassTeacherName(teachers, student.kelompok);
+      const baseRaport = syncRaportWithAssessments(student, existing, teacherName);
+      const nextFoto: NonNullable<RaportNarrative['fotoCapaian']> = {
+        ...(baseRaport.fotoCapaian || {}),
+      };
+
+      copyPhotoElements.forEach(aspectKey => {
+        const photoToApply =
+          photoCopyModal.mode === 'single'
+            ? photoCopyModal.photoUrl
+            : sourceFotoMap[aspectKey]?.trim();
+        if (!photoToApply) return;
+
+        // Avoid overwriting existing photos if only-empty mode is enabled (except when explicitly copying single photo to self on another element)
+        const alreadyHasPhoto = Boolean(nextFoto[aspectKey]?.trim());
+        const isSourceSlot =
+          student.id === activeStudent.id &&
+          photoCopyModal.mode === 'single' &&
+          aspectKey === photoCopyModal.sourceAspectKey;
+
+        if (isSourceSlot) return;
+        if (copyPhotoOnlyEmpty && alreadyHasPhoto) return;
+        nextFoto[aspectKey] = photoToApply;
+      });
+
+      const finalFoto = Object.keys(nextFoto).length > 0 ? nextFoto : undefined;
+      updatedMap.set(mapKey, {
+        ...baseRaport,
+        fotoCapaian: finalFoto,
+      });
+
+      if (student.id === activeStudent.id) {
+        nextActiveFotoMap = finalFoto;
+      }
+    });
+
+    setFormData({
+      ...formData,
+      fotoCapaian: nextActiveFotoMap,
+    });
+    onSaveRaportList(Array.from(updatedMap.values()));
+    setPhotoCopyModal(null);
+    fireJoyfulConfetti();
+  };
+
+  const activeStudentUploadedPhotoCount = CAPAIAN_ASPECTS.filter(a =>
+    Boolean(formData?.fotoCapaian?.[a.key]?.trim())
+  ).length;
 
   const handleDownloadPdf = async () => {
     if (isDownloadingPdf || isDownloadingWord || isPrinting) return;
@@ -1229,10 +1356,23 @@ export const RaportView: React.FC<RaportViewProps> = ({
 
           {/* 6 ELEMEN NARASI CAPAIAN PEMBELAJARAN */}
           <div className="space-y-4">
-            <h3 className="font-display font-bold text-[13pt] uppercase tracking-wider text-slate-800 border-b-2 border-slate-200 pb-1.5 flex items-center gap-2">
-              <span>🌟</span>
-              <span>I. Capaian Pembelajaran Kurikulum Merdeka PAUD</span>
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-200 pb-1.5">
+              <h3 className="font-display font-bold text-[13pt] uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                <span>🌟</span>
+                <span>I. Capaian Pembelajaran Kurikulum Merdeka PAUD</span>
+              </h3>
+              {activeStudentUploadedPhotoCount > 0 && classStudents.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleOpenAllPhotosCopy}
+                  className="no-print px-3.5 py-1.5 rounded-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-[11px] flex items-center gap-1.5 shadow-2xs transition-colors"
+                  title="Salin & otomatis terapkan foto hasil karya murid ini ke murid lain"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Samakan Foto ke Kelas ({activeStudentUploadedPhotoCount})</span>
+                </button>
+              )}
+            </div>
 
             {CAPAIAN_ASPECTS.map((sec) => {
               const media = getAspectArtwork(activeStudent, sec.key, formData);
@@ -1297,10 +1437,10 @@ export const RaportView: React.FC<RaportViewProps> = ({
                       <span className="text-[10px] text-slate-500 font-semibold leading-tight block">
                         {media.caption}
                       </span>
-                      <div className="no-print flex items-center justify-center gap-1 pt-0.5">
-                        <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] inline-flex items-center gap-1 shadow-2xs transition-colors">
+                      <div className="no-print flex flex-wrap items-center justify-center gap-1 pt-0.5">
+                        <label className="cursor-pointer px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] inline-flex items-center gap-1 shadow-2xs transition-colors">
                           <Upload className="w-3 h-3" />
-                          <span>{media.isArtwork ? 'Ganti' : 'Upload Foto'}</span>
+                          <span>{media.isArtwork ? 'Ganti' : 'Upload'}</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1309,14 +1449,24 @@ export const RaportView: React.FC<RaportViewProps> = ({
                           />
                         </label>
                         {media.isArtwork && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveCapaianPhoto(sec.key)}
-                            title="Hapus foto hasil karya"
-                            className="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSinglePhotoCopy(sec.key, media.src)}
+                              title="Salin & terapkan foto ini ke elemen lain atau murid lain"
+                              className="p-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCapaianPhoto(sec.key)}
+                              title="Hapus foto hasil karya"
+                              className="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -2092,6 +2242,242 @@ export const RaportView: React.FC<RaportViewProps> = ({
                   <span>Simpan</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* MODAL SALIN & OTOMATISASI FOTO HASIL KARYA */}
+      {photoCopyModal && activeStudent && formData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-amber-200 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <Copy className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-base text-slate-900">
+                    {photoCopyModal.mode === 'single'
+                      ? 'Salin & Terapkan Foto Elemen'
+                      : 'Samakan Semua Foto Elemen ke Murid Lain'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Sumber dari <strong>{activeStudent.namaPanggilan}</strong> (Kelas {activeStudent.kelompok})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhotoCopyModal(null)}
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {photoCopyModal.mode === 'single' && (
+              <div className="flex items-center gap-3 p-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs">
+                <img
+                  src={photoCopyModal.photoUrl}
+                  alt="Foto yang disalin"
+                  className="w-16 h-16 rounded-xl object-cover border border-amber-300 bg-white shrink-0"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase text-amber-800 block">
+                    Foto yang Akan Disalin
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {CAPAIAN_ASPECTS.find(a => a.key === photoCopyModal.sourceAspectKey)?.number}.{' '}
+                    {CAPAIAN_ASPECTS.find(a => a.key === photoCopyModal.sourceAspectKey)?.title}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Choose Target Elements */}
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-800">
+                  {photoCopyModal.mode === 'single'
+                    ? 'Terapkan ke Elemen:'
+                    : 'Elemen yang Disalin (sesuai nomor elemen):'}
+                </span>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const keys =
+                        photoCopyModal.mode === 'single'
+                          ? CAPAIAN_ASPECTS.map(a => a.key)
+                          : CAPAIAN_ASPECTS.map(a => a.key).filter(k => Boolean(formData.fotoCapaian?.[k]?.trim()));
+                      setCopyPhotoElements(keys);
+                    }}
+                    className="font-bold text-sky-700 hover:underline"
+                  >
+                    Pilih Semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCopyPhotoElements([])}
+                    className="font-semibold text-slate-500 hover:underline"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {CAPAIAN_ASPECTS.map(sec => {
+                  const hasSource =
+                    photoCopyModal.mode === 'single' || Boolean(formData.fotoCapaian?.[sec.key]?.trim());
+                  const checked = copyPhotoElements.includes(sec.key);
+                  return (
+                    <label
+                      key={sec.key}
+                      className={`flex items-center gap-2 p-2 rounded-xl border cursor-pointer transition-colors ${
+                        !hasSource
+                          ? 'bg-slate-50 border-slate-100 text-slate-400 cursor-not-allowed'
+                          : checked
+                          ? 'bg-sky-50 border-sky-300 text-sky-950 font-semibold'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={!hasSource}
+                        checked={checked && hasSource}
+                        onChange={() => toggleCopyPhotoElement(sec.key)}
+                        className="rounded accent-sky-600"
+                      />
+                      <span className="truncate text-[11px]">
+                        {sec.number}. {sec.title}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {photoCopyModal.mode === 'single' && (
+                <label className="flex items-center gap-2 pt-1 cursor-pointer text-slate-700 text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={copyPhotoIncludeSelf}
+                    onChange={(e) => setCopyPhotoIncludeSelf(e.target.checked)}
+                    className="rounded accent-emerald-600"
+                  />
+                  <span>
+                    Sertakan juga murid ini (<strong>{activeStudent.namaPanggilan}</strong>) untuk menyamakan elemen lain yang dicentang
+                  </span>
+                </label>
+              )}
+            </div>
+
+            {/* Choose Target Students */}
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-800">
+                  Terapkan ke Murid Lain ({copyPhotoTargetStudentIds.length} dipilih):
+                </span>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCopyPhotoTargetStudentIds(
+                        classStudents.filter(s => s.id !== activeStudent.id).map(s => s.id)
+                      )
+                    }
+                    className="font-bold text-sky-700 hover:underline"
+                  >
+                    1 Kelas {activeClass}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCopyPhotoTargetStudentIds(
+                        students.filter(s => s.id !== activeStudent.id).map(s => s.id)
+                      )
+                    }
+                    className="font-bold text-emerald-700 hover:underline"
+                  >
+                    Semua Kelas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCopyPhotoTargetStudentIds([])}
+                    className="font-semibold text-slate-500 hover:underline"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-1">
+                {students
+                  .filter(s => s.id !== activeStudent.id)
+                  .sort((a, b) => {
+                    if (a.kelompok === activeClass && b.kelompok !== activeClass) return -1;
+                    if (a.kelompok !== activeClass && b.kelompok === activeClass) return 1;
+                    return a.namaLengkap.localeCompare(b.namaLengkap);
+                  })
+                  .map(s => {
+                    const checked = copyPhotoTargetStudentIds.includes(s.id);
+                    return (
+                      <label
+                        key={s.id}
+                        className={`flex items-center gap-2 p-2 rounded-xl border cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-amber-50 border-amber-300 text-amber-950 font-semibold'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleCopyPhotoStudent(s.id)}
+                          className="rounded accent-amber-500"
+                        />
+                        <span className="truncate text-[11px]">
+                          {s.namaPanggilan} — Kelas {s.kelompok}
+                        </span>
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {/* Skip existing toggle */}
+            <label className="flex items-start gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer text-[11px] text-slate-700">
+              <input
+                type="checkbox"
+                checked={copyPhotoOnlyEmpty}
+                onChange={(e) => setCopyPhotoOnlyEmpty(e.target.checked)}
+                className="rounded accent-sky-600 mt-0.5"
+              />
+              <span>
+                <strong>Otomatis hanya isi slot foto yang masih kosong</strong> (tidak menimpa foto hasil karya yang sudah diunggah sebelumnya)
+              </span>
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setPhotoCopyModal(null)}
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyPhotoCopy}
+                disabled={
+                  copyPhotoElements.length === 0 ||
+                  (copyPhotoTargetStudentIds.length === 0 && !copyPhotoIncludeSelf)
+                }
+                className="px-5 py-2 rounded-full bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-amber-950 font-extrabold text-xs shadow-sm flex items-center gap-1.5"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Terapkan Foto Sekarang</span>
+              </button>
             </div>
           </div>
         </div>
