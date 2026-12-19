@@ -16,7 +16,11 @@ import {
   FileText,
   Loader2,
   Upload,
-  Trash2
+  Trash2,
+  Plus,
+  Copy,
+  X,
+  History
 } from 'lucide-react';
 import {
   AssessmentRecord,
@@ -43,6 +47,7 @@ interface AssessmentViewProps {
   teachers?: Teacher[];
   onSaveAssessment: (record: AssessmentRecord) => void;
   onBatchSaveAssessments: (records: AssessmentRecord[]) => void;
+  onDeleteAssessment?: (id: string) => void;
 }
 
 export const AssessmentView: React.FC<AssessmentViewProps> = ({
@@ -54,7 +59,8 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   schoolProfile = initialSchoolProfile,
   teachers = [],
   onSaveAssessment,
-  onBatchSaveAssessments
+  onBatchSaveAssessments,
+  onDeleteAssessment
 }) => {
   const classStudents = students.filter(s => s.kelompok === activeClass);
   
@@ -92,10 +98,87 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
   });
 
   const [catatanAnekdot, setCatatanAnekdot] = useState<string>('');
+  const [portofolio, setPortofolio] = useState<string>('');
   const [namaKarya, setNamaKarya] = useState<string>('');
   const [fotoKarya, setFotoKarya] = useState<string>('');
   const [deskripsiKarya, setDeskripsiKarya] = useState<string>('');
   const [analisisCapaian, setAnalisisCapaian] = useState<string>('');
+
+  // Selected saved record ID (null = mode tambah asesmen baru)
+  const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+  const pendingSelectRecordRef = React.useRef<string | null>(null);
+
+  // Modals for delete & copy
+  const [deleteTarget, setDeleteTarget] = useState<AssessmentRecord | null>(null);
+  const [copyTarget, setCopyTarget] = useState<AssessmentRecord | null>(null);
+  const [copyMode, setCopyMode] = useState<'same' | 'other'>('same');
+  const [copyTargetStudentId, setCopyTargetStudentId] = useState<string>('');
+  const [copyTargetTanggal, setCopyTargetTanggal] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [copyTargetKegiatan, setCopyTargetKegiatan] = useState<string>('');
+  const [copyIncludeAnekdot, setCopyIncludeAnekdot] = useState<boolean>(true);
+  const [copyIncludeKarya, setCopyIncludeKarya] = useState<boolean>(true);
+
+  const DEFAULT_RATINGS: AssessmentRecord['ratings'] = {
+    agamaBudiPekerti: 'BSH',
+    jatiDiri: 'BSH',
+    literasiSteam: 'BSH',
+    motorik: 'BSH',
+    sosialEmosional: 'BSH',
+    bahasa: 'BSH'
+  };
+
+  const getSortedAssessmentsForStudent = (studentId: string): AssessmentRecord[] => {
+    return assessments
+      .filter(a => a.studentId === studentId)
+      .slice()
+      .sort((a, b) => {
+        const dateCmp = (b.tanggal || '').localeCompare(a.tanggal || '');
+        if (dateCmp !== 0) return dateCmp;
+        return (b.id || '').localeCompare(a.id || '');
+      });
+  };
+
+  const activeStudentAssessments = activeStudent
+    ? getSortedAssessmentsForStudent(activeStudent.id)
+    : [];
+
+  const loadRecordIntoForm = (record: AssessmentRecord) => {
+    setSelectedRecordId(record.id);
+    setTanggal(record.tanggal);
+    setKegiatanNama(record.kegiatanNama || '');
+    setRatings({ ...record.ratings });
+    setCatatanAnekdot(record.catatanAnekdot || '');
+    setPortofolio(record.portofolio || '');
+    if (record.hasilKarya) {
+      setNamaKarya(record.hasilKarya.namaKarya || '');
+      setFotoKarya(record.hasilKarya.fotoUrl || '');
+      setDeskripsiKarya(record.hasilKarya.deskripsi || '');
+      setAnalisisCapaian(record.hasilKarya.analisisCapaian || '');
+    } else {
+      setNamaKarya('');
+      setFotoKarya('');
+      setDeskripsiKarya('');
+      setAnalisisCapaian('');
+    }
+  };
+
+  const resetFormForNewAssessment = (targetStudent?: Student) => {
+    const today = new Date().toISOString().split('T')[0];
+    setSelectedRecordId(null);
+    setTanggal(today);
+    setKegiatanNama('');
+    setRatings({ ...DEFAULT_RATINGS });
+    setCatatanAnekdot(
+      targetStudent
+        ? `Saat kegiatan hari ini, ${targetStudent.namaPanggilan} terlihat antusias, mandiri memilih bahan bermain, dan mampu menyelesaikan tugas dengan gembira.`
+        : ''
+    );
+    setPortofolio('');
+    setNamaKarya('');
+    setFotoKarya('');
+    setDeskripsiKarya('');
+    setAnalisisCapaian('');
+  };
 
   // Sample artwork presets for preschool teachers to pick easily
   const SAMPLE_ARTWORKS = [
@@ -125,60 +208,148 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
     }
   ];
 
-  // Load existing assessment for activeStudent if any
+  // Load assessment record when switching student
   React.useEffect(() => {
-    if (activeStudent) {
-      const existing = assessments.find(a => a.studentId === activeStudent.id && a.tanggal === tanggal);
-      if (existing) {
-        setRatings(existing.ratings);
-        setCatatanAnekdot(existing.catatanAnekdot);
-        setKegiatanNama(existing.kegiatanNama);
-        if (existing.hasilKarya) {
-          setNamaKarya(existing.hasilKarya.namaKarya);
-          setFotoKarya(existing.hasilKarya.fotoUrl);
-          setDeskripsiKarya(existing.hasilKarya.deskripsi);
-          setAnalisisCapaian(existing.hasilKarya.analisisCapaian);
-        }
-      } else {
-        // Default clean state
-        setRatings({
-          agamaBudiPekerti: 'BSH',
-          jatiDiri: 'BSH',
-          literasiSteam: 'BSB',
-          motorik: 'BSH',
-          sosialEmosional: 'BSH',
-          bahasa: 'BSB'
-        });
-        setCatatanAnekdot(`Saat kegiatan ${kegiatanNama}, ${activeStudent.namaPanggilan} terlihat antusias, mandiri memilih bahan bermain, dan mampu menyelesaikan tugas dengan gembira.`);
-        setNamaKarya('');
-        setFotoKarya('');
-        setDeskripsiKarya('');
-        setAnalisisCapaian('');
+    if (!activeStudent) return;
+    const studentList = getSortedAssessmentsForStudent(activeStudent.id);
+
+    if (pendingSelectRecordRef.current) {
+      const targetId = pendingSelectRecordRef.current;
+      pendingSelectRecordRef.current = null;
+      const foundPending = studentList.find(a => a.id === targetId);
+      if (foundPending) {
+        loadRecordIntoForm(foundPending);
+        return;
       }
+      // If just added right before state settled, keep current form state
+      return;
     }
-  }, [activeStudentId, tanggal]);
+
+    if (studentList.length > 0) {
+      loadRecordIntoForm(studentList[0]);
+    } else {
+      resetFormForNewAssessment(activeStudent);
+    }
+  }, [activeStudentId]);
 
   const handleSaveSingle = () => {
     if (!activeStudent) return;
 
+    const recordId = selectedRecordId || `asm-${activeStudent.id}-${Date.now()}`;
+    const cleanedKegiatan = kegiatanNama.trim() || 'Kegiatan Pembelajaran Harian';
     const newRecord: AssessmentRecord = {
-      id: `asm-${activeStudent.id}-${Date.now()}`,
+      id: recordId,
       studentId: activeStudent.id,
-      kelompok: activeClass,
+      kelompok: activeStudent.kelompok || activeClass,
       tanggal,
-      kegiatanNama,
-      ratings,
+      kegiatanNama: cleanedKegiatan,
+      ratings: { ...ratings },
       catatanAnekdot: catatanAnekdot || `Ananda ${activeStudent.namaPanggilan} mengikuti kegiatan sentra dengan tertib dan ceria.`,
-      hasilKarya: fotoKarya || namaKarya ? {
+      hasilKarya: fotoKarya || namaKarya || deskripsiKarya || analisisCapaian ? {
         namaKarya: namaKarya || 'Karya Seni Bermain',
         fotoUrl: fotoKarya || 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=400&q=80',
         deskripsi: deskripsiKarya || 'Karya dibuat dengan mandiri',
         analisisCapaian: analisisCapaian || 'Berkembang Sesuai Harapan'
-      } : undefined
+      } : undefined,
+      portofolio: portofolio.trim() || undefined
     };
 
     onSaveAssessment(newRecord);
+    setSelectedRecordId(newRecord.id);
+    setKegiatanNama(cleanedKegiatan);
     fireJoyfulConfetti();
+  };
+
+  const handleStartAddNew = () => {
+    if (!activeStudent) return;
+    resetFormForNewAssessment(activeStudent);
+  };
+
+  const handleOpenCopyModal = (record?: AssessmentRecord) => {
+    if (!activeStudent) return;
+    const source: AssessmentRecord = record || {
+      id: selectedRecordId || '__draft__',
+      studentId: activeStudent.id,
+      kelompok: activeStudent.kelompok || activeClass,
+      tanggal,
+      kegiatanNama: kegiatanNama.trim() || 'Kegiatan Pembelajaran Harian',
+      ratings: { ...ratings },
+      catatanAnekdot,
+      hasilKarya: fotoKarya || namaKarya || deskripsiKarya || analisisCapaian ? {
+        namaKarya: namaKarya || 'Karya Seni Bermain',
+        fotoUrl: fotoKarya || '',
+        deskripsi: deskripsiKarya || '',
+        analisisCapaian: analisisCapaian || ''
+      } : undefined,
+      portofolio: portofolio.trim() || undefined
+    };
+
+    const otherCandidate =
+      classStudents.find(s => s.id !== activeStudent.id) ||
+      students.find(s => s.id !== activeStudent.id);
+
+    setCopyTarget(source);
+    setCopyMode('same');
+    setCopyTargetStudentId(otherCandidate?.id || activeStudent.id);
+    setCopyTargetTanggal(new Date().toISOString().split('T')[0]);
+    setCopyTargetKegiatan(source.kegiatanNama || '');
+    setCopyIncludeAnekdot(true);
+    setCopyIncludeKarya(Boolean(source.hasilKarya));
+  };
+
+  const handleConfirmCopy = () => {
+    if (!copyTarget || !activeStudent) return;
+    const targetStudent =
+      copyMode === 'other'
+        ? students.find(s => s.id === copyTargetStudentId) || activeStudent
+        : activeStudent;
+
+    const copiedId = `asm-${targetStudent.id}-${Date.now()}`;
+    const copiedRecord: AssessmentRecord = {
+      id: copiedId,
+      studentId: targetStudent.id,
+      kelompok: targetStudent.kelompok || activeClass,
+      tanggal: copyTargetTanggal || new Date().toISOString().split('T')[0],
+      kegiatanNama: copyTargetKegiatan.trim() || copyTarget.kegiatanNama || 'Kegiatan Pembelajaran Harian',
+      ratings: { ...copyTarget.ratings },
+      catatanAnekdot: copyIncludeAnekdot
+        ? copyTarget.catatanAnekdot
+        : `Ananda ${targetStudent.namaPanggilan} mengikuti kegiatan ${copyTargetKegiatan.trim() || copyTarget.kegiatanNama || 'pembelajaran'} dengan antusias dan ceria.`,
+      hasilKarya: copyIncludeKarya && copyTarget.hasilKarya
+        ? { ...copyTarget.hasilKarya }
+        : undefined,
+      portofolio: copyTarget.portofolio || undefined
+    };
+
+    onSaveAssessment(copiedRecord);
+    setCopyTarget(null);
+
+    if (targetStudent.id !== activeStudent.id) {
+      pendingSelectRecordRef.current = copiedRecord.id;
+      setActiveStudentId(targetStudent.id);
+    }
+    loadRecordIntoForm(copiedRecord);
+    fireJoyfulConfetti();
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget || !activeStudent) return;
+    const deletedId = deleteTarget.id;
+    const deletedStudentId = deleteTarget.studentId;
+    setDeleteTarget(null);
+
+    if (onDeleteAssessment) {
+      onDeleteAssessment(deletedId);
+    }
+
+    if (deletedStudentId === activeStudent.id && selectedRecordId === deletedId) {
+      const remaining = getSortedAssessmentsForStudent(activeStudent.id).filter(a => a.id !== deletedId);
+      if (remaining.length > 0) {
+        loadRecordIntoForm(remaining[0]);
+      } else {
+        resetFormForNewAssessment(activeStudent);
+      }
+    }
   };
 
   // Quick assessment matrix state: studentId -> aspect -> rating
@@ -758,8 +929,173 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
               </div>
             </div>
 
+            {/* Riwayat & Kelola Asesmen Anak (Tambah, Salin, Hapus) */}
+            <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <History className="w-4 h-4 text-sky-600" />
+                  <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-700">
+                    Riwayat Asesmen {activeStudent?.namaPanggilan}
+                  </h3>
+                  <span className="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full">
+                    {activeStudentAssessments.length} Catatan
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleStartAddNew}
+                    disabled={!activeStudent}
+                    className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambah Asesmen</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCopyModal()}
+                    disabled={!activeStudent}
+                    className="px-3.5 py-1.5 rounded-full bg-amber-400 hover:bg-amber-500 disabled:opacity-60 text-amber-950 font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-colors"
+                    title="Salin asesmen ini untuk murid yang sama atau murid lain"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Salin Asesmen</span>
+                  </button>
+                  {selectedRecordId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rec = activeStudentAssessments.find(a => a.id === selectedRecordId);
+                        if (rec) setDeleteTarget(rec);
+                      }}
+                      disabled={!activeStudent}
+                      className="px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                      title="Hapus asesmen yang sedang dipilih"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus Asesmen</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {activeStudentAssessments.length === 0 ? (
+                <div className="text-center py-4 px-3 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+                  Belum ada catatan asesmen untuk <strong>{activeStudent?.namaPanggilan}</strong>. Isi lembar di bawah lalu klik <strong>Simpan Asesmen</strong>.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                  {activeStudentAssessments.map((rec) => {
+                    const isActiveRec = rec.id === selectedRecordId;
+                    return (
+                      <div
+                        key={rec.id}
+                        onClick={() => loadRecordIntoForm(rec)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            loadRecordIntoForm(rec);
+                          }
+                        }}
+                        className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-2 text-xs ${
+                          isActiveRec
+                            ? 'bg-sky-50 border-sky-400 ring-1 ring-sky-300 shadow-2xs'
+                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`font-extrabold text-[11px] ${isActiveRec ? 'text-sky-900' : 'text-slate-800'}`}>
+                              {rec.tanggal}
+                            </span>
+                            {rec.hasilKarya && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200">
+                                Karya
+                              </span>
+                            )}
+                            {isActiveRec && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-600 text-white">
+                                Dipilih
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] font-semibold text-slate-700 truncate" title={rec.kegiatanNama}>
+                            {rec.kegiatanNama || 'Kegiatan Pembelajaran Harian'}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                            {ASPEK_LIST.map((asp, idx) => {
+                              const rate = rec.ratings?.[asp.key] || 'BSH';
+                              const meta = RATING_DESCRIPTIONS[rate];
+                              return (
+                                <span
+                                  key={asp.key}
+                                  title={`${asp.label}: ${meta.title}`}
+                                  className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${meta.color}`}
+                                >
+                                  {idx + 1}:{rate}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div
+                          className="flex flex-col gap-1 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCopyModal(rec)}
+                            title="Salin asesmen ini"
+                            className="p-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(rec)}
+                            title="Hapus asesmen ini"
+                            className="p-1.5 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {/* Assessment Input Sheet */}
             <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-6">
+              {/* Status mode banner */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold border ${
+                    selectedRecordId
+                      ? 'bg-sky-50 text-sky-800 border-sky-200'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  }`}
+                >
+                  {selectedRecordId
+                    ? `Mode: Mengedit Asesmen (${tanggal})`
+                    : 'Mode: Tambah Asesmen Baru'}
+                </span>
+                {selectedRecordId && (
+                  <button
+                    type="button"
+                    onClick={handleStartAddNew}
+                    className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Buat Asesmen Baru</span>
+                  </button>
+                )}
+              </div>
               
               {/* Context activity */}
               <div>
@@ -770,6 +1106,7 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
                   type="text"
                   value={kegiatanNama}
                   onChange={(e) => setKegiatanNama(e.target.value)}
+                  placeholder="Contoh: Sentra Balok Kandang Kucing & Topeng Wajah"
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-sky-400 focus:outline-hidden"
                 />
               </div>
@@ -1015,7 +1352,11 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
                   className="px-6 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-200 flex items-center gap-2 transition-transform hover:scale-105"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Simpan Asesmen {activeStudent?.namaPanggilan} 🎉</span>
+                  <span>
+                    {selectedRecordId
+                      ? `Perbarui Asesmen ${activeStudent?.namaPanggilan}`
+                      : `Simpan Asesmen Baru ${activeStudent?.namaPanggilan} 🎉`}
+                  </span>
                 </button>
               </div>
 
@@ -1269,6 +1610,220 @@ export const AssessmentView: React.FC<AssessmentViewProps> = ({
       >
         <div ref={classExportRef}>{renderClassExportSheet()}</div>
       </div>
+
+      {/* MODAL KONFIRMASI HAPUS ASESMEN */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-base text-slate-900">
+                    Hapus Catatan Asesmen?
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Tindakan ini akan memperbarui nilai rapor otomatis.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-100 text-xs space-y-1">
+              <p className="font-bold text-slate-900">
+                {activeStudent?.namaLengkap || 'Murid'} ({deleteTarget.tanggal})
+              </p>
+              <p className="text-slate-700">{deleteTarget.kegiatanNama || 'Kegiatan Pembelajaran Harian'}</p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Asesmen</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL SALIN ASESMEN */}
+      {copyTarget && activeStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-amber-200 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <Copy className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-base text-slate-900">
+                    Salin Asesmen &amp; Penilaian Autentik
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Duplikasi penilaian dari <strong>{activeStudent.namaPanggilan}</strong> ({copyTarget.tanggal})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCopyTarget(null)}
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              {/* Target choice */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCopyMode('same')}
+                  className={`p-3 rounded-2xl border text-left transition-all ${
+                    copyMode === 'same'
+                      ? 'bg-amber-50 border-amber-400 text-amber-950 font-bold ring-1 ring-amber-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="font-extrabold">Untuk Murid Ini</div>
+                  <div className="text-[11px] opacity-80 truncate">{activeStudent.namaLengkap}</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCopyMode('other')}
+                  className={`p-3 rounded-2xl border text-left transition-all ${
+                    copyMode === 'other'
+                      ? 'bg-sky-50 border-sky-400 text-sky-950 font-bold ring-1 ring-sky-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="font-extrabold">Ke Murid Lain</div>
+                  <div className="text-[11px] opacity-80">Pilih murid tujuan</div>
+                </button>
+              </div>
+
+              {copyMode === 'other' && (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Pilih Murid Tujuan</label>
+                  <select
+                    value={copyTargetStudentId}
+                    onChange={(e) => setCopyTargetStudentId(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold bg-white focus:ring-2 focus:ring-sky-400 focus:outline-hidden"
+                  >
+                    {classStudents
+                      .filter(s => s.id !== activeStudent.id)
+                      .map(s => (
+                        <option key={s.id} value={s.id}>
+                          {s.namaLengkap} ({s.namaPanggilan}) — Kelas {s.kelompok}
+                        </option>
+                      ))}
+                    {students
+                      .filter(s => s.kelompok !== activeClass && s.id !== activeStudent.id)
+                      .map(s => (
+                        <option key={s.id} value={s.id}>
+                          {s.namaLengkap} ({s.namaPanggilan}) — Kelas {s.kelompok}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Tanggal Asesmen Salinan</label>
+                  <input
+                    type="date"
+                    value={copyTargetTanggal}
+                    onChange={(e) => setCopyTargetTanggal(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-sky-400 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Kegiatan</label>
+                  <input
+                    type="text"
+                    value={copyTargetKegiatan}
+                    onChange={(e) => setCopyTargetKegiatan(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-sky-400 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <span className="font-bold text-slate-700 block">Bagian yang Ikut Disalin:</span>
+                <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={true}
+                    disabled
+                    className="rounded accent-sky-600"
+                  />
+                  <span>Nilai capaian 6 aspek perkembangan (wajib disalin)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={copyIncludeAnekdot}
+                    onChange={(e) => setCopyIncludeAnekdot(e.target.checked)}
+                    className="rounded accent-sky-600"
+                  />
+                  <span>Catatan anekdot harian</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={copyIncludeKarya}
+                    disabled={!copyTarget.hasilKarya}
+                    onChange={(e) => setCopyIncludeKarya(e.target.checked)}
+                    className="rounded accent-sky-600"
+                  />
+                  <span className={!copyTarget.hasilKarya ? 'text-slate-400' : ''}>
+                    Dokumentasi &amp; analisis hasil karya {!copyTarget.hasilKarya ? '(kosong)' : ''}
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setCopyTarget(null)}
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCopy}
+                className="px-5 py-2 rounded-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shadow-sm flex items-center gap-1.5"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Salin &amp; Simpan Asesmen</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

@@ -245,6 +245,13 @@ export default function App() {
     showToast('Asesmen 1 Kelas Berhasil Disimpan 🎉');
   };
 
+  const handleDeleteAssessment = (id: string) => {
+    const updated = assessments.filter(a => a.id !== id);
+    setAssessments(updated);
+    StorageService.saveAssessments(updated);
+    showToast('Asesmen Berhasil Dihapus');
+  };
+
   const handleSaveRaportList = (list: RaportNarrative[]) => {
     setRaportList(list);
     StorageService.saveRaportList(list);
@@ -476,6 +483,7 @@ export default function App() {
                 teachers={teachers}
                 onSaveAssessment={handleSaveAssessment}
                 onBatchSaveAssessments={handleBatchSaveAssessments}
+                onDeleteAssessment={handleDeleteAssessment}
               />
             )}
 

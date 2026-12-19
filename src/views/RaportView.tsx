@@ -22,7 +22,12 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { RaportNarrative, Student, AssessmentRecord, SchoolProfile, SemesterType, ClassType, Teacher } from '../types';
-import { generateRaportNarrativeFromAssessments } from '../utils/aiGenerator';
+import {
+  generateRaportNarrativeFromAssessments,
+  ASSESSMENT_RATING_META,
+  buildStudentAssessmentSyncKey,
+  computeElementRatingsFromAssessments
+} from '../utils/aiGenerator';
 import { fireJoyfulConfetti } from '../utils/confetti';
 import { getClassTeacher, getClassTeacherName, getPrincipalInfo } from '../utils/teacherSync';
 import { TanggalPenetapanModal } from '../components/TanggalPenetapanModal';
@@ -148,43 +153,85 @@ export const RaportView: React.FC<RaportViewProps> = ({
   const classTeacherName = getClassTeacherName(teachers, studentKelompok);
   const principal = getPrincipalInfo(teachers, schoolProfile);
 
-  // Find or generate raport narrative for active student
-  const activeRaport = raportList.find(
+  const syncRaportWithAssessments = (
+    student: Student,
+    existing: RaportNarrative | undefined,
+    teacherName: string
+  ): RaportNarrative => {
+    const currentSyncKey = buildStudentAssessmentSyncKey(student.id, assessments);
+    const hasAssessmentData = currentSyncKey !== 'empty';
+    const elementSummaries = computeElementRatingsFromAssessments(student.id, assessments);
+    const computedNilaiCapaian: RaportNarrative['nilaiCapaian'] = {
+      agamaBudiPekerti: elementSummaries.agamaBudiPekerti.rating,
+      jatiDiri: elementSummaries.jatiDiri.rating,
+      literasiSteam: elementSummaries.literasiSteam.rating,
+      motorik: elementSummaries.motorik.rating,
+      sosialEmosional: elementSummaries.sosialEmosional.rating,
+      bahasa: elementSummaries.bahasa.rating,
+    };
+
+    if (!existing) {
+      return generateRaportNarrativeFromAssessments(
+        student,
+        selectedSemester,
+        assessments,
+        teacherName,
+        principal.nama
+      );
+    }
+
+    if (hasAssessmentData && existing.asesmenSyncKey !== currentSyncKey) {
+      const auto = generateRaportNarrativeFromAssessments(
+        student,
+        selectedSemester,
+        assessments,
+        teacherName,
+        principal.nama
+      );
+      return {
+        ...existing,
+        narasiAgamaBudiPekerti: auto.narasiAgamaBudiPekerti,
+        narasiJatiDiri: auto.narasiJatiDiri,
+        narasiLiterasiSteam: auto.narasiLiterasiSteam,
+        narasiMotorik: auto.narasiMotorik,
+        narasiSosialEmosional: auto.narasiSosialEmosional,
+        narasiBahasa: auto.narasiBahasa,
+        nilaiCapaian: auto.nilaiCapaian,
+        asesmenSyncKey: currentSyncKey,
+        tandaTangan: {
+          guruKelas: teacherName,
+          kepalaSekolah: principal.nama
+        }
+      };
+    }
+
+    return {
+      ...existing,
+      nilaiCapaian: hasAssessmentData ? computedNilaiCapaian : (existing.nilaiCapaian || computedNilaiCapaian),
+      tandaTangan: {
+        guruKelas: teacherName,
+        kepalaSekolah: principal.nama
+      }
+    };
+  };
+
+  // Find or generate raport narrative for active student (auto-synced with assessments)
+  const existingActiveRaport = raportList.find(
     r => r.studentId === activeStudent?.id && r.semester === selectedSemester
-  ) || (activeStudent ? generateRaportNarrativeFromAssessments(
-    activeStudent,
-    selectedSemester,
-    assessments,
-    classTeacherName,
-    principal.nama
-  ) : null);
+  );
+  const activeRaport = activeStudent
+    ? syncRaportWithAssessments(activeStudent, existingActiveRaport, classTeacherName)
+    : null;
 
   const [formData, setFormData] = useState<RaportNarrative | null>(activeRaport);
 
-  // Sync form when student, semester, or teachers change
+  // Sync form when student, semester, assessments, or teachers change
   React.useEffect(() => {
     if (activeStudent) {
       const found = raportList.find(
         r => r.studentId === activeStudent.id && r.semester === selectedSemester
       );
-      if (found) {
-        setFormData({
-          ...found,
-          tandaTangan: {
-            guruKelas: classTeacherName,
-            kepalaSekolah: principal.nama
-          }
-        });
-      } else {
-        const auto = generateRaportNarrativeFromAssessments(
-          activeStudent,
-          selectedSemester,
-          assessments,
-          classTeacherName,
-          principal.nama
-        );
-        setFormData(auto);
-      }
+      setFormData(syncRaportWithAssessments(activeStudent, found, classTeacherName));
       setIsEditing(false);
     }
   }, [selectedStudentId, selectedSemester, raportList, assessments, teachers, classTeacherName, principal.nama]);
@@ -193,6 +240,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
     if (!formData) return;
     const syncedFormData: RaportNarrative = {
       ...formData,
+      asesmenSyncKey: buildStudentAssessmentSyncKey(formData.studentId, assessments),
       tandaTangan: {
         guruKelas: classTeacherName,
         kepalaSekolah: principal.nama
@@ -291,10 +339,22 @@ export const RaportView: React.FC<RaportViewProps> = ({
       classTeacherName,
       principal.nama
     );
-    setFormData({
-      ...auto,
-      fotoCapaian: formData?.fotoCapaian,
-    });
+    setFormData(prev => ({
+      ...(prev || auto),
+      narasiAgamaBudiPekerti: auto.narasiAgamaBudiPekerti,
+      narasiJatiDiri: auto.narasiJatiDiri,
+      narasiLiterasiSteam: auto.narasiLiterasiSteam,
+      narasiMotorik: auto.narasiMotorik,
+      narasiSosialEmosional: auto.narasiSosialEmosional,
+      narasiBahasa: auto.narasiBahasa,
+      nilaiCapaian: auto.nilaiCapaian,
+      asesmenSyncKey: auto.asesmenSyncKey,
+      fotoCapaian: prev?.fotoCapaian,
+      tandaTangan: {
+        guruKelas: classTeacherName,
+        kepalaSekolah: principal.nama,
+      },
+    }));
     setIsEditing(true);
     fireJoyfulConfetti();
   };
@@ -561,21 +621,32 @@ export const RaportView: React.FC<RaportViewProps> = ({
     const found = raportList.find(
       r => r.studentId === student.id && r.semester === selectedSemester
     );
-    if (found) {
-      return {
-        ...found,
-        tandaTangan: {
-          guruKelas: teacherName,
-          kepalaSekolah: principal.nama
-        }
-      };
-    }
-    return generateRaportNarrativeFromAssessments(
-      student,
-      selectedSemester,
-      assessments,
-      teacherName,
-      principal.nama
+    return syncRaportWithAssessments(student, found, teacherName);
+  };
+
+  const renderElementRatingBadge = (
+    student: Student,
+    aspectKey: keyof AssessmentRecord['ratings'],
+    raport: RaportNarrative,
+    compact = false
+  ) => {
+    const summary = computeElementRatingsFromAssessments(student.id, assessments)[aspectKey];
+    const ratingCode = summary.hasData ? summary.rating : (raport.nilaiCapaian?.[aspectKey] || summary.rating);
+    const meta = ASSESSMENT_RATING_META[ratingCode];
+    return (
+      <div className={`inline-flex flex-wrap items-center gap-1.5 ${compact ? 'text-[9.5px]' : 'text-[10.5px]'}`}>
+        <span
+          data-word-badge="true"
+          className={`px-2 py-0.5 rounded-full border font-extrabold whitespace-nowrap print-exact-colors ${meta.badgeClass}`}
+        >
+          {meta.code} · {meta.label}
+        </span>
+        <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap">
+          {summary.hasData
+            ? `(Otomatis dari ${summary.count} asesmen)`
+            : '(Default · belum ada asesmen)'}
+        </span>
+      </div>
     );
   };
 
@@ -745,8 +816,11 @@ export const RaportView: React.FC<RaportViewProps> = ({
                 key={sec.key}
                 className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs break-inside-avoid flex flex-row items-start gap-3.5"
               >
-                <div className="flex-1 min-w-0 space-y-1">
-                  <span className={`font-bold block text-xs ${sec.color}`}>{sec.title}</span>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className={`font-bold text-xs ${sec.color}`}>{sec.title}</span>
+                    {renderElementRatingBadge(student, sec.key, raport, true)}
+                  </div>
                   <p className="text-slate-700 leading-relaxed text-justify">{raport[sec.narasiKey]}</p>
                 </div>
                 <div className="w-24 shrink-0 text-center space-y-1">
@@ -1077,7 +1151,10 @@ export const RaportView: React.FC<RaportViewProps> = ({
                   className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row items-start gap-4"
                 >
                   <div className="flex-1 min-w-0 space-y-1.5 w-full">
-                    <span className={`font-bold block text-xs ${sec.color}`}>{sec.title}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={`font-bold text-xs ${sec.color}`}>{sec.title}</span>
+                      {renderElementRatingBadge(activeStudent, sec.key, formData)}
+                    </div>
                     {isEditing ? (
                       <textarea
                         rows={3}

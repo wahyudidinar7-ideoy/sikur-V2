@@ -254,6 +254,8 @@ export interface RaportNarrative {
   saranOrangTua: string;
   tempatTanggalRapor: string;
   fotoCapaian?: Partial<Record<keyof AssessmentRecord['ratings'], string>>;
+  nilaiCapaian?: Partial<Record<keyof AssessmentRecord['ratings'], AssessmentRating>>;
+  asesmenSyncKey?: string;
   tandaTangan: {
     guruKelas: string;
     kepalaSekolah: string;

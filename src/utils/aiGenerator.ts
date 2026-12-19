@@ -264,6 +264,180 @@ export async function generateAutoRpph(params: GenerateRpphParams): Promise<Rpph
   };
 }
 
+export type AssessmentElementKey = keyof AssessmentRecord['ratings'];
+
+export const ASSESSMENT_ELEMENT_KEYS: AssessmentElementKey[] = [
+  'agamaBudiPekerti',
+  'jatiDiri',
+  'literasiSteam',
+  'motorik',
+  'sosialEmosional',
+  'bahasa',
+];
+
+const RATING_SCORE_MAP: Record<AssessmentRating, number> = {
+  BB: 1,
+  MB: 2,
+  BSH: 3,
+  BSB: 4,
+};
+
+export const ASSESSMENT_RATING_META: Record<
+  AssessmentRating,
+  { code: AssessmentRating; label: string; badgeClass: string }
+> = {
+  BB: {
+    code: 'BB',
+    label: 'Belum Berkembang',
+    badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+  },
+  MB: {
+    code: 'MB',
+    label: 'Mulai Berkembang',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+  },
+  BSH: {
+    code: 'BSH',
+    label: 'Berkembang Sesuai Harapan',
+    badgeClass: 'bg-sky-100 text-sky-900 border-sky-300',
+  },
+  BSB: {
+    code: 'BSB',
+    label: 'Berkembang Sangat Baik',
+    badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  },
+};
+
+export interface ElementRatingSummary {
+  rating: AssessmentRating;
+  label: string;
+  averageScore: number;
+  count: number;
+  hasData: boolean;
+  distribution: Record<AssessmentRating, number>;
+}
+
+const scoreToRating = (score: number): AssessmentRating => {
+  if (score < 1.5) return 'BB';
+  if (score < 2.5) return 'MB';
+  if (score < 3.5) return 'BSH';
+  return 'BSB';
+};
+
+const getSortedStudentAssessments = (
+  studentId: string,
+  assessments: AssessmentRecord[]
+): AssessmentRecord[] => {
+  return assessments
+    .filter(a => a.studentId === studentId)
+    .slice()
+    .sort((a, b) => {
+      const dateCmp = (b.tanggal || '').localeCompare(a.tanggal || '');
+      if (dateCmp !== 0) return dateCmp;
+      return (b.id || '').localeCompare(a.id || '');
+    });
+};
+
+export function buildStudentAssessmentSyncKey(
+  studentId: string,
+  assessments: AssessmentRecord[]
+): string {
+  const sorted = getSortedStudentAssessments(studentId, assessments);
+  if (sorted.length === 0) return 'empty';
+  return JSON.stringify(
+    sorted.map(rec => ({
+      id: rec.id,
+      t: rec.tanggal || '',
+      k: rec.kegiatanNama || '',
+      r: [
+        rec.ratings?.agamaBudiPekerti || '',
+        rec.ratings?.jatiDiri || '',
+        rec.ratings?.literasiSteam || '',
+        rec.ratings?.motorik || '',
+        rec.ratings?.sosialEmosional || '',
+        rec.ratings?.bahasa || '',
+      ],
+      a: rec.catatanAnekdot || '',
+      hk: rec.hasilKarya
+        ? [
+            rec.hasilKarya.namaKarya || '',
+            rec.hasilKarya.deskripsi || '',
+            rec.hasilKarya.analisisCapaian || '',
+          ]
+        : null,
+      p: rec.portofolio || '',
+    }))
+  );
+}
+
+export function computeElementRatingsFromAssessments(
+  studentId: string,
+  assessments: AssessmentRecord[]
+): Record<AssessmentElementKey, ElementRatingSummary> {
+  const studentRecords = getSortedStudentAssessments(studentId, assessments);
+  const result = {} as Record<AssessmentElementKey, ElementRatingSummary>;
+
+  ASSESSMENT_ELEMENT_KEYS.forEach(key => {
+    const distribution: Record<AssessmentRating, number> = { BB: 0, MB: 0, BSH: 0, BSB: 0 };
+    let totalScore = 0;
+    let count = 0;
+
+    studentRecords.forEach(rec => {
+      const r = rec.ratings?.[key];
+      if (r && r in RATING_SCORE_MAP) {
+        distribution[r] += 1;
+        totalScore += RATING_SCORE_MAP[r];
+        count += 1;
+      }
+    });
+
+    if (count === 0) {
+      result[key] = {
+        rating: 'BSH',
+        label: ASSESSMENT_RATING_META.BSH.label,
+        averageScore: 0,
+        count: 0,
+        hasData: false,
+        distribution,
+      };
+      return;
+    }
+
+    const averageScore = totalScore / count;
+    const rating = scoreToRating(averageScore);
+    result[key] = {
+      rating,
+      label: ASSESSMENT_RATING_META[rating].label,
+      averageScore,
+      count,
+      hasData: true,
+      distribution,
+    };
+  });
+
+  return result;
+}
+
+const cleanSentence = (text?: string): string => {
+  if (!text) return '';
+  return text.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+};
+
+const shortenClause = (text: string, maxLen = 140): string => {
+  if (text.length <= maxLen) return text;
+  const sliced = text.slice(0, maxLen).trim();
+  const lastSpace = sliced.lastIndexOf(' ');
+  return `${lastSpace > 40 ? sliced.slice(0, lastSpace) : sliced}...`;
+};
+
+const buildRatingClause = (
+  baseText: string,
+  evidenceClause: string
+): string => {
+  if (!evidenceClause) return baseText;
+  return `${baseText} ${evidenceClause}`;
+};
+
 export function generateRaportNarrativeFromAssessments(
   student: Student,
   semester: SemesterType,
@@ -271,54 +445,120 @@ export function generateRaportNarrativeFromAssessments(
   teacherName: string,
   principalName: string
 ): RaportNarrative {
-  // Filter assessments for this student
-  const studentRecords = assessments.filter(a => a.studentId === student.id);
+  const studentRecords = getSortedStudentAssessments(student.id, assessments);
+  const elementSummaries = computeElementRatingsFromAssessments(student.id, assessments);
+  const nama = student.namaPanggilan || student.namaLengkap;
+  const syncKey = buildStudentAssessmentSyncKey(student.id, assessments);
 
-  // Compute dominant ratings or fallback
-  const getRatingSummary = (key: keyof AssessmentRecord['ratings']): AssessmentRating => {
-    if (studentRecords.length === 0) return 'BSH';
-    const counts: Record<AssessmentRating, number> = { BB: 0, MB: 0, BSH: 0, BSB: 0 };
-    studentRecords.forEach(rec => {
-      const r = rec.ratings[key];
-      if (r) counts[r] = (counts[r] || 0) + 1;
-    });
-    if (counts.BSB >= counts.BSH && counts.BSB > 0) return 'BSB';
-    if (counts.BSH >= counts.MB && counts.BSH > 0) return 'BSH';
-    if (counts.MB > 0) return 'MB';
-    return 'BSH';
+  const nilaiCapaian: Record<AssessmentElementKey, AssessmentRating> = {
+    agamaBudiPekerti: elementSummaries.agamaBudiPekerti.rating,
+    jatiDiri: elementSummaries.jatiDiri.rating,
+    literasiSteam: elementSummaries.literasiSteam.rating,
+    motorik: elementSummaries.motorik.rating,
+    sosialEmosional: elementSummaries.sosialEmosional.rating,
+    bahasa: elementSummaries.bahasa.rating,
   };
 
-  const agamaRate = getRatingSummary('agamaBudiPekerti');
-  const jatiDiriRate = getRatingSummary('jatiDiri');
-  const steamRate = getRatingSummary('literasiSteam');
-  const motorikRate = getRatingSummary('motorik');
-  const sosioRate = getRatingSummary('sosialEmosional');
-  const bahasaRate = getRatingSummary('bahasa');
+  // Extract authentic assessment highlights (newest first)
+  const latestAnekdotRec = studentRecords.find(r => cleanSentence(r.catatanAnekdot).length > 0);
+  const latestAnekdot = latestAnekdotRec ? shortenClause(cleanSentence(latestAnekdotRec.catatanAnekdot), 130) : '';
 
-  // Narrative generators
-  const narasiAgama = agamaRate === 'BSB'
-    ? `Alhamdulillah, Ananda ${student.namaPanggilan} menunjukkan perkembangan yang SANGAT BAIK (BSB) dalam elemen Nilai Agama dan Budi Pekerti. ${student.namaPanggilan} terbiasa berdoa dengan khusyuk sebelum dan sesudah kegiatan, mengucap salam dan bersalaman dengan santun, serta menunjukkan kasih sayang yang tulus kepada tanaman dan sesama ciptaan Allah SWT.`
-    : `Alhamdulillah, Ananda ${student.namaPanggilan} BERKEMBANG SESUAI HARAPAN (BSH) pada elemen Nilai Agama dan Budi Pekerti. Ananda sudah mengenal bacaan doa harian, mampu mempraktikkan gerakan berwudhu/ibadah bersama teman, serta mulai terbiasa memaafkan dan mengucap terima kasih.`;
+  const latestKaryaRec = studentRecords.find(r => cleanSentence(r.hasilKarya?.namaKarya).length > 0);
+  const latestKaryaNama = latestKaryaRec ? cleanSentence(latestKaryaRec.hasilKarya?.namaKarya) : '';
+  const latestKaryaAnalisis = latestKaryaRec
+    ? shortenClause(cleanSentence(latestKaryaRec.hasilKarya?.analisisCapaian), 115)
+    : '';
 
-  const narasiJatiDiri = jatiDiriRate === 'BSB'
-    ? `Pada elemen Jati Diri, Ananda ${student.namaPanggilan} BERKEMBANG SANGAT BAIK (BSB). ${student.namaPanggilan} memiliki kemandirian yang tinggi dalam merapikan barang pribadinya (sepatu, tas, botol minum), memiliki rasa percaya diri yang ceria saat tampil di depan kelas, serta menunjukkan kebiasaan hidup bersih dengan mencuci tangan memakai sabun secara tertib.`
-    : `Pada elemen Jati Diri, Ananda ${student.namaPanggilan} BERKEMBANG SESUAI HARAPAN (BSH). Ananda telah mampu mengenali emosi dirinya (senang, sedih, lelah), berani mencoba tantangan baru di sentra main, serta mampu mengelola emosi dengan bantuan kalimat penenang dari guru.`;
+  const latestPortfolioRec = studentRecords.find(r => cleanSentence(r.portofolio).length > 0);
+  const latestPortfolio = latestPortfolioRec ? shortenClause(cleanSentence(latestPortfolioRec.portofolio), 115) : '';
 
-  const narasiLiterasiSteam = steamRate === 'BSB'
-    ? `Kemampuan Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni (STEAM) Ananda ${student.namaPanggilan} BERKEMBANG SANGAT BAIK (BSB). ${student.namaPanggilan} sangat antusias mengamati hal-hal baru, mahir menyusun pola rancang bangun balok bertingkat yang simetris, mampu mengelompokkan benda berdasarkan ukuran dan warna, serta telah mengenali simbol huruf awal namanya secara tepat.`
-    : `Kemampuan Dasar Literasi dan STEAM Ananda ${student.namaPanggilan} BERKEMBANG SESUAI HARAPAN (BSH). Ananda mampu membilang benda 1-10 dengan benda konkret, senang mendengarkan pembacaan buku cerita bergambar, serta aktif bereksplorasi dengan bahan loose parts alam (batu, daun, ranting) di sudut STEAM.`;
+  const uniqueActivities = Array.from(
+    new Set(
+      studentRecords
+        .map(r => cleanSentence(r.kegiatanNama))
+        .filter(Boolean)
+    )
+  ).slice(0, 2);
+  const kegiatanLabel = uniqueActivities.join(' dan ');
 
-  const narasiMotorik = motorikRate === 'BSB'
-    ? `Perkembangan Fisik Motorik Ananda ${student.namaPanggilan} BERKEMBANG SANGAT BAIK (BSB). Gerakan motorik kasarnya sangat lincah, berani meniti papan titian keseimbangan, dan terampil melompat serta melempar-menangkap bola. Pada motorik halus, koordinasi memegang gunting anak, meronce, dan membentuk plastisin dilakukan dengan presisi dan jemari yang kuat.`
-    : `Perkembangan Fisik Motorik Ananda ${student.namaPanggilan} BERKEMBANG SESUAI HARAPAN (BSH). Ananda mampu melakukan gerakan senam irama dengan riang, melompat dengan dua kaki seimbang, serta semakin terbiasa menggunakan pensil/krayon dengan genggaman tiga jari (tripod grip) yang stabil.`;
+  // 1. Nilai Agama dan Budi Pekerti
+  const agamaTemplates: Record<AssessmentRating, string> = {
+    BSB: `Alhamdulillah, Ananda ${nama} menunjukkan perkembangan yang BERKEMBANG SANGAT BAIK (BSB) dalam elemen Nilai Agama dan Budi Pekerti. ${nama} terbiasa berdoa dengan khusyuk sebelum dan sesudah kegiatan, mengucap salam dan bersalaman dengan santun, serta menunjukkan kasih sayang yang tulus kepada tanaman dan sesama ciptaan Allah SWT.`,
+    BSH: `Alhamdulillah, Ananda ${nama} BERKEMBANG SESUAI HARAPAN (BSH) pada elemen Nilai Agama dan Budi Pekerti. Ananda sudah mengenal bacaan doa harian, mampu mempraktikkan gerakan berwudhu/ibadah bersama teman, serta mulai terbiasa memaafkan dan mengucap terima kasih.`,
+    MB: `Alhamdulillah, Ananda ${nama} MULAI BERKEMBANG (MB) pada elemen Nilai Agama dan Budi Pekerti. Ananda sudah mulai mau mengikuti doa bersama dan mengucap salam dengan bimbingan hangat guru, serta terus distimulasi agar semakin terbiasa beribadah dan menyayangi sesama ciptaan Tuhan secara konsisten.`,
+    BB: `Ananda ${nama} masih dalam tahap BELUM BERKEMBANG (BB) pada elemen Nilai Agama dan Budi Pekerti sehingga memerlukan pendampingan bertahap yang menyenangkan. Guru bersama orang tua perlu membiasakan rutinitas mengucap salam, doa sederhana, serta contoh perilaku baik setiap hari agar Ananda semakin nyaman menirunya.`,
+  };
+  const agamaEvidence = kegiatanLabel
+    ? `Pembiasaan baik ini terlihat selama mengikuti kegiatan ${kegiatanLabel}.`
+    : '';
 
-  const narasiSosialEmosional = sosioRate === 'BSB'
-    ? `Perkembangan Sosial Emosional Ananda ${student.namaPanggilan} BERKEMBANG SANGAT BAIK (BSB). ${student.namaPanggilan} memiliki empati yang tinggi, cepat menawarkan bantuan kepada teman yang membutuhkan, sabar menunggu giliran saat bermain bersama, serta mampu menyelesaikan perselisihan kecil dengan komunikasi yang damai.`
-    : `Perkembangan Sosial Emosional Ananda ${student.namaPanggilan} BERKEMBANG SESUAI HARAPAN (BSH). Ananda dapat diajak bekerja sama dalam kelompok kecil, mau berbagi alat main bersama teman sebaya, serta menunjukkan rasa bangga atas hasil usaha karya kelompoknya.`;
+  // 2. Jati Diri
+  const jatiDiriTemplates: Record<AssessmentRating, string> = {
+    BSB: `Pada elemen Jati Diri, Ananda ${nama} BERKEMBANG SANGAT BAIK (BSB). ${nama} memiliki kemandirian yang tinggi dalam merapikan barang pribadinya (sepatu, tas, botol minum), memiliki rasa percaya diri yang ceria saat tampil di depan kelas, serta menunjukkan kebiasaan hidup bersih dengan mencuci tangan memakai sabun secara tertib.`,
+    BSH: `Pada elemen Jati Diri, Ananda ${nama} BERKEMBANG SESUAI HARAPAN (BSH). Ananda telah mampu mengenali emosi dirinya (senang, sedih, lelah), berani mencoba tantangan baru di sentra main, serta mampu mengelola emosi dengan bantuan kalimat penenang dari guru.`,
+    MB: `Pada elemen Jati Diri, Ananda ${nama} MULAI BERKEMBANG (MB). Ananda mulai berani berpartisipasi dalam kegiatan rutin kelas dan merapikan perlengkapannya dengan arahan ringan guru. Pemberian pujian positif akan membantu menumbuhkan rasa percaya diri serta kemandiriannya.`,
+    BB: `Pada elemen Jati Diri, Ananda ${nama} berada pada tahap BELUM BERKEMBANG (BB) dan masih membutuhkan pendampingan intensif dari guru. Ananda perlu lebih banyak diberi kesempatan memilih kegiatan main sederhana, mengenali perasaannya, serta dibiasakan menjaga kebersihan diri secara perlahan dan penuh kasih sayang.`,
+  };
+  const jatiDiriEvidence = latestAnekdot
+    ? `Dari catatan anekdot guru teramati: "${latestAnekdot}".`
+    : '';
 
-  const narasiBahasa = bahasaRate === 'BSB'
-    ? `Kemampuan Bahasa dan Komunikasi Ananda ${student.namaPanggilan} BERKEMBANG SANGAT BAIK (BSB). ${student.namaPanggilan} mampu mengungkapkan ide, cerita, dan perasaannya menggunakan kalimat majemuk yang runtut dan jelas. Ananda juga sangat ekspresif saat bermain peran dan mampu menjawab pertanyaan terbuka "mengapa" dan "bagaimana" dengan cerdas.`
-    : `Kemampuan Bahasa Ananda ${student.namaPanggilan} BERKEMBANG SESUAI HARAPAN (BSH). Ananda mampu menyimak instruksi sederhana dengan baik, senang mengulang lagu anak-anak bersama guru, serta mulai berani menceritakan pengalaman liburannya di depan teman-teman sekelas.`;
+  // 3. Literasi dan STEAM
+  const steamTemplates: Record<AssessmentRating, string> = {
+    BSB: `Kemampuan Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni (STEAM) Ananda ${nama} BERKEMBANG SANGAT BAIK (BSB). ${nama} sangat antusias mengamati hal-hal baru, mahir menyusun pola rancang bangun balok bertingkat yang simetris, mampu mengelompokkan benda berdasarkan ukuran dan warna, serta telah mengenali simbol huruf awal namanya secara tepat.`,
+    BSH: `Kemampuan Dasar Literasi dan STEAM Ananda ${nama} BERKEMBANG SESUAI HARAPAN (BSH). Ananda mampu membilang benda 1-10 dengan benda konkret, senang mendengarkan pembacaan buku cerita bergambar, serta aktif bereksplorasi dengan bahan loose parts alam (batu, daun, ranting) di sudut STEAM.`,
+    MB: `Kemampuan Dasar Literasi dan STEAM Ananda ${nama} MULAI BERKEMBANG (MB). Ananda mulai tertarik mengamati gambar, mengelompokkan benda sederhana, serta mengenal bilangan awal dengan bantuan contoh konkret dari guru.`,
+    BB: `Kemampuan Dasar Literasi dan STEAM Ananda ${nama} masih pada tahap BELUM BERKEMBANG (BB). Stimulasi melalui kegiatan bermain benda konkret, membaca nyaring cerita bergambar, dan eksplorasi warna atau bentuk secara santai sangat dianjurkan untuk menumbuhkan rasa ingin tahunya.`,
+  };
+  const steamEvidence = latestKaryaNama
+    ? latestKaryaAnalisis
+      ? `Hal ini tampak pada hasil karya "${latestKaryaNama}" (${latestKaryaAnalisis}).`
+      : `Hal ini tercermin melalui hasil karya "${latestKaryaNama}".`
+    : '';
+
+  // 4. Fisik Motorik
+  const motorikTemplates: Record<AssessmentRating, string> = {
+    BSB: `Perkembangan Fisik Motorik Ananda ${nama} BERKEMBANG SANGAT BAIK (BSB). Gerakan motorik kasarnya sangat lincah, berani meniti papan titian keseimbangan, dan terampil melompat serta melempar-menangkap bola. Pada motorik halus, koordinasi memegang gunting anak, meronce, dan membentuk plastisin dilakukan dengan presisi dan jemari yang kuat.`,
+    BSH: `Perkembangan Fisik Motorik Ananda ${nama} BERKEMBANG SESUAI HARAPAN (BSH). Ananda mampu melakukan gerakan senam irama dengan riang, melompat dengan dua kaki seimbang, serta semakin terbiasa menggunakan pensil/krayon dengan genggaman tiga jari (tripod grip) yang stabil.`,
+    MB: `Perkembangan Fisik Motorik Ananda ${nama} MULAI BERKEMBANG (MB). Ananda mulai aktif mengikuti senam dan permainan gerak kasar, serta terus melatih kelenturan jari saat memegang krayon, menempel, atau meronce dengan pendampingan guru.`,
+    BB: `Perkembangan Fisik Motorik Ananda ${nama} masih dalam tahap BELUM BERKEMBANG (BB) sehingga membutuhkan latihan bertahap yang menyenangkan. Permainan seperti meremas plastisin, memindahkan benda ringan, dan senam gerak lagu dianjurkan untuk menguatkan koordinasi motorik kasar dan halusnya.`,
+  };
+  const motorikEvidence = latestKaryaNama
+    ? `Keterampilan koordinasi tangan dan mata juga terlihat saat Ananda menyelesaikan karya "${latestKaryaNama}".`
+    : kegiatanLabel
+      ? `Perkembangan ini teramati saat Ananda mengikuti kegiatan ${kegiatanLabel}.`
+      : '';
+
+  // 5. Sosial Emosional
+  const sosioTemplates: Record<AssessmentRating, string> = {
+    BSB: `Perkembangan Sosial Emosional Ananda ${nama} BERKEMBANG SANGAT BAIK (BSB). ${nama} memiliki empati yang tinggi, cepat menawarkan bantuan kepada teman yang membutuhkan, sabar menunggu giliran saat bermain bersama, serta mampu menyelesaikan perselisihan kecil dengan komunikasi yang damai.`,
+    BSH: `Perkembangan Sosial Emosional Ananda ${nama} BERKEMBANG SESUAI HARAPAN (BSH). Ananda dapat diajak bekerja sama dalam kelompok kecil, mau berbagi alat main bersama teman sebaya, serta menunjukkan rasa bangga atas hasil usaha karya kelompoknya.`,
+    MB: `Perkembangan Sosial Emosional Ananda ${nama} MULAI BERKEMBANG (MB). Ananda mulai mau bermain berdampingan dengan teman, belajar menunggu giliran, serta membutuhkan pengingat lembut dari guru saat berbagi mainan.`,
+    BB: `Perkembangan Sosial Emosional Ananda ${nama} masih pada tahap BELUM BERKEMBANG (BB) dan memerlukan bimbingan hangat. Guru serta orang tua perlu memberi contoh sikap berbagi, bergantian, dan mendampingi Ananda mengekspresikan perasaan dengan kata-kata sederhana.`,
+  };
+  const sosioEvidence = latestAnekdot
+    ? `Catatan observasi autentik menunjukkan: "${latestAnekdot}".`
+    : '';
+
+  // 6. Bahasa & Komunikasi
+  const bahasaTemplates: Record<AssessmentRating, string> = {
+    BSB: `Kemampuan Bahasa dan Komunikasi Ananda ${nama} BERKEMBANG SANGAT BAIK (BSB). ${nama} mampu mengungkapkan ide, cerita, dan perasaannya menggunakan kalimat majemuk yang runtut dan jelas. Ananda juga sangat ekspresif saat bermain peran dan mampu menjawab pertanyaan terbuka "mengapa" dan "bagaimana" dengan cerdas.`,
+    BSH: `Kemampuan Bahasa Ananda ${nama} BERKEMBANG SESUAI HARAPAN (BSH). Ananda mampu menyimak instruksi sederhana dengan baik, senang mengulang lagu anak-anak bersama guru, serta mulai berani menceritakan pengalaman liburannya di depan teman-teman sekelas.`,
+    MB: `Kemampuan Bahasa Ananda ${nama} MULAI BERKEMBANG (MB). Ananda mulai merespons pertanyaan sederhana dan menirukan kosakata baru saat diajak berbincang. Kebiasaan membacakan buku cerita dan berdialog dua arah akan memperkaya keberanian bicaranya.`,
+    BB: `Kemampuan Bahasa Ananda ${nama} berada pada tahap BELUM BERKEMBANG (BB) sehingga membutuhkan stimulasi komunikasi rutin. Ajak Ananda berbincang hangat, menamai benda-benda di sekitar, dan mendengarkan lagu anak secara teratur agar perbendaharaan katanya terus bertambah.`,
+  };
+  const bahasaEvidence = latestPortfolio
+    ? `Bukti dokumentasi portofolio mencatat: "${latestPortfolio}".`
+    : kegiatanLabel
+      ? `Ananda juga berlatih menyimak dan berkomunikasi dalam kegiatan ${kegiatanLabel}.`
+      : '';
+
+  const narasiAgama = buildRatingClause(agamaTemplates[nilaiCapaian.agamaBudiPekerti], agamaEvidence);
+  const narasiJatiDiri = buildRatingClause(jatiDiriTemplates[nilaiCapaian.jatiDiri], jatiDiriEvidence);
+  const narasiLiterasiSteam = buildRatingClause(steamTemplates[nilaiCapaian.literasiSteam], steamEvidence);
+  const narasiMotorik = buildRatingClause(motorikTemplates[nilaiCapaian.motorik], motorikEvidence);
+  const narasiSosialEmosional = buildRatingClause(sosioTemplates[nilaiCapaian.sosialEmosional], sosioEvidence);
+  const narasiBahasa = buildRatingClause(bahasaTemplates[nilaiCapaian.bahasa], bahasaEvidence);
 
   return {
     studentId: student.id,
@@ -330,11 +570,13 @@ export function generateRaportNarrativeFromAssessments(
     narasiMotorik,
     narasiSosialEmosional,
     narasiBahasa,
+    nilaiCapaian,
+    asesmenSyncKey: syncKey,
     proyekP5: {
       judul: semester === 'Ganjil' 
         ? 'Aku Sayang Bumi: Mengolah Sampah Organik & Menanam Sayuran'
         : 'Kita Semua Bersaudara: Mengenal Budaya Nusantara & Permainan Tradisional',
-      deskripsi: `${student.namaPanggilan} berpartisipasi aktif dalam rangkaian proyek, tekun merawat tanaman bayam di pot daur ulang, serta senang bergotong royong membersihkan area taman bersama teman sekelas.`,
+      deskripsi: `${nama} berpartisipasi aktif dalam rangkaian proyek, tekun merawat tanaman bayam di pot daur ulang, serta senang bergotong royong membersihkan area taman bersama teman sekelas.`,
       capaian: 'Sangat Baik (Menunjukkan karakter Profil Pelajar Pancasila secara konsisten)'
     },
     pertumbuhanFisik: {
@@ -349,8 +591,8 @@ export function generateRaportNarrativeFromAssessments(
       izin: 0,
       tanpaKeterangan: 0
     },
-    refleksiGuru: `Ananda ${student.namaPanggilan} adalah murid yang sangat ceria, penuh rasa ingin tahu, dan disenangi teman-temannya. Teruslah bertumbuh menjadi anak sholeh/sholehah yang berakhlak mulia dan membanggakan keluarga tercinta.`,
-    saranOrangTua: `Diharapkan ayah dan bunda senantiasa mempertahankan rutinitas dialog hangat di rumah, membacakan buku cerita sebelum tidur, serta memberi apresiasi positif atas setiap usaha kecil yang dilakukan Ananda ${student.namaPanggilan}.`,
+    refleksiGuru: `Ananda ${nama} adalah murid yang sangat ceria, penuh rasa ingin tahu, dan disenangi teman-temannya. Teruslah bertumbuh menjadi anak sholeh/sholehah yang berakhlak mulia dan membanggakan keluarga tercinta.`,
+    saranOrangTua: `Diharapkan ayah dan bunda senantiasa mempertahankan rutinitas dialog hangat di rumah, membacakan buku cerita sebelum tidur, serta memberi apresiasi positif atas setiap usaha kecil yang dilakukan Ananda ${nama}.`,
     tempatTanggalRapor: semester === 'Ganjil' ? 'Depok, 18 Desember 2026' : 'Depok, 19 Juni 2027',
     tandaTangan: {
       guruKelas: teacherName || 'Siti Nurhaliza, S.Pd',
