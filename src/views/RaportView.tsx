@@ -1008,32 +1008,34 @@ export const RaportView: React.FC<RaportViewProps> = ({
         </div>
 
         {/* Tanda Tangan */}
-        <div className="pt-8 border-t border-slate-300 grid grid-cols-3 gap-4 text-center text-[12pt] leading-[1.55] font-sans break-inside-avoid">
-          <div>
-            <p className="text-slate-700 mb-16">
-              Mengetahui,<br />
-              Orang Tua / Wali Murid
+        <div className="pt-7 border-t border-slate-300 grid grid-cols-3 gap-2 text-center text-[10pt] leading-[1.45] font-sans break-inside-avoid">
+          <div className="min-w-0">
+            <p className="text-slate-700 mb-14">
+              <span className="block whitespace-nowrap">Mengetahui,</span>
+              <span className="block whitespace-nowrap">Orang Tua / Wali Murid</span>
             </p>
-            <p className="font-bold underline text-slate-900 whitespace-nowrap">( .................................... )</p>
-            <p className="text-[11pt] text-slate-600 mt-0.5">Tanda Tangan &amp; Nama Terang</p>
+            <p className="font-bold underline text-slate-900 whitespace-nowrap">( .......................... )</p>
+            <p className="text-[9.5pt] text-slate-600 mt-0.5 whitespace-nowrap">Tanda Tangan &amp; Nama Terang</p>
           </div>
-          <div>
-            <p className="text-slate-700 mb-16">
-              {raport.tempatTanggalRapor}<br />
-              Guru Pamong / Kelas
+          <div className="min-w-0">
+            <p className="text-slate-700 mb-14">
+              <span className="block whitespace-nowrap">{raport.tempatTanggalRapor}</span>
+              <span className="block whitespace-nowrap">Guru Pamong / Kelas</span>
             </p>
-            <p className="font-bold underline text-slate-900">{teacherName}</p>
-            <p className="text-[11pt] text-slate-600 mt-0.5">
-              Guru Kelas {student.kelompok}{teacher?.nip && teacher.nip !== '-' ? ` • NIP. ${teacher.nip}` : ''}
+            <p className="font-bold underline text-slate-900 whitespace-nowrap">{teacherName}</p>
+            <p className="text-[9.5pt] text-slate-600 mt-0.5 whitespace-nowrap">
+              {teacher?.nip && teacher.nip !== '-'
+                ? `NIP. ${teacher.nip}`
+                : `Guru Kelas ${student.kelompok}`}
             </p>
           </div>
-          <div>
-            <p className="text-slate-700 mb-16">
-              Mengetahui,<br />
-              Kepala {schoolProfile.namaSekolah}
+          <div className="min-w-0">
+            <p className="text-slate-700 mb-14">
+              <span className="block whitespace-nowrap">Mengetahui,</span>
+              <span className="block whitespace-nowrap">Kepala {schoolProfile.namaSekolah}</span>
             </p>
-            <p className="font-bold underline text-slate-900">{principal.nama}</p>
-            <p className="text-[11pt] text-slate-600 mt-0.5">NIP. {principal.nip}</p>
+            <p className="font-bold underline text-slate-900 whitespace-nowrap">{principal.nama}</p>
+            <p className="text-[9.5pt] text-slate-600 mt-0.5 whitespace-nowrap">NIP. {principal.nip}</p>
           </div>
         </div>
       </div>
@@ -1767,40 +1769,42 @@ export const RaportView: React.FC<RaportViewProps> = ({
           </div>
 
           {/* LEMBAR TANDA TANGAN 3 PIHAK: Ortu, Guru, Kepala Sekolah */}
-          <div className="pt-8 border-t border-slate-300 grid grid-cols-3 gap-4 text-center text-[12pt] leading-[1.55] font-sans">
-            <div>
-              <p className="text-slate-700 mb-16">
-                Mengetahui,<br />
-                Orang Tua / Wali Murid
+          <div className="pt-7 border-t border-slate-300 grid grid-cols-3 gap-2 text-center text-[10pt] leading-[1.45] font-sans overflow-x-auto">
+            <div className="min-w-0">
+              <p className="text-slate-700 mb-14">
+                <span className="block whitespace-nowrap">Mengetahui,</span>
+                <span className="block whitespace-nowrap">Orang Tua / Wali Murid</span>
               </p>
               <p className="font-bold underline text-slate-900 whitespace-nowrap">
-                ( .................................... )
+                ( .......................... )
               </p>
-              <p className="text-[11pt] text-slate-600 mt-0.5">Tanda Tangan &amp; Nama Terang</p>
+              <p className="text-[9.5pt] text-slate-600 mt-0.5 whitespace-nowrap">Tanda Tangan &amp; Nama Terang</p>
             </div>
 
-            <div>
-              <p className="text-slate-700 mb-16">
-                {formData.tempatTanggalRapor}<br />
-                Guru Pamong / Kelas
+            <div className="min-w-0">
+              <p className="text-slate-700 mb-14">
+                <span className="block whitespace-nowrap">{formData.tempatTanggalRapor}</span>
+                <span className="block whitespace-nowrap">Guru Pamong / Kelas</span>
               </p>
-              <p className="font-bold underline text-slate-900">
+              <p className="font-bold underline text-slate-900 whitespace-nowrap">
                 {classTeacherName}
               </p>
-              <p className="text-[11pt] text-slate-600 mt-0.5">
-                Guru Kelas {activeStudent.kelompok}{classTeacher?.nip && classTeacher.nip !== '-' ? ` • NIP. ${classTeacher.nip}` : ''}
+              <p className="text-[9.5pt] text-slate-600 mt-0.5 whitespace-nowrap">
+                {classTeacher?.nip && classTeacher.nip !== '-'
+                  ? `NIP. ${classTeacher.nip}`
+                  : `Guru Kelas ${activeStudent.kelompok}`}
               </p>
             </div>
 
-            <div>
-              <p className="text-slate-700 mb-16">
-                Mengetahui,<br />
-                Kepala {schoolProfile.namaSekolah}
+            <div className="min-w-0">
+              <p className="text-slate-700 mb-14">
+                <span className="block whitespace-nowrap">Mengetahui,</span>
+                <span className="block whitespace-nowrap">Kepala {schoolProfile.namaSekolah}</span>
               </p>
-              <p className="font-bold underline text-slate-900">
+              <p className="font-bold underline text-slate-900 whitespace-nowrap">
                 {principal.nama}
               </p>
-              <p className="text-[11pt] text-slate-600 mt-0.5">NIP. {principal.nip}</p>
+              <p className="text-[9.5pt] text-slate-600 mt-0.5 whitespace-nowrap">NIP. {principal.nip}</p>
             </div>
           </div>
 
