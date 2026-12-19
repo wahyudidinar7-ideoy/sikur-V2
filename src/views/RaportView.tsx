@@ -21,9 +21,10 @@ import {
   Image as ImageIcon,
   RotateCcw
 } from 'lucide-react';
-import { RaportNarrative, Student, AssessmentRecord, SchoolProfile, SemesterType, ClassType, Teacher } from '../types';
+import { RaportNarrative, Student, AssessmentRecord, SchoolProfile, SemesterType, ClassType, Teacher, ProtaItem } from '../types';
 import {
   generateRaportNarrativeFromAssessments,
+  generateProyekP5FromContext,
   ASSESSMENT_RATING_META,
   buildStudentAssessmentSyncKey,
   computeElementRatingsFromAssessments
@@ -115,6 +116,7 @@ interface RaportViewProps {
   schoolProfile: SchoolProfile;
   teachers: Teacher[];
   activeClass: ClassType;
+  protaList?: ProtaItem[];
   onSaveRaportList: (list: RaportNarrative[]) => void;
 }
 
@@ -125,6 +127,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
   schoolProfile,
   teachers,
   activeClass,
+  protaList = [],
   onSaveRaportList
 }) => {
   const classStudents = students.filter(s => s.kelompok === activeClass);
@@ -188,6 +191,12 @@ export const RaportView: React.FC<RaportViewProps> = ({
         teacherName,
         principal.nama
       );
+      const syncedProyekP5 = generateProyekP5FromContext(
+        student,
+        selectedSemester,
+        assessments,
+        existing.proyekP5?.judul
+      );
       return {
         ...existing,
         narasiAgamaBudiPekerti: auto.narasiAgamaBudiPekerti,
@@ -196,6 +205,7 @@ export const RaportView: React.FC<RaportViewProps> = ({
         narasiMotorik: auto.narasiMotorik,
         narasiSosialEmosional: auto.narasiSosialEmosional,
         narasiBahasa: auto.narasiBahasa,
+        proyekP5: syncedProyekP5,
         nilaiCapaian: auto.nilaiCapaian,
         asesmenSyncKey: currentSyncKey,
         tandaTangan: {
@@ -347,6 +357,12 @@ export const RaportView: React.FC<RaportViewProps> = ({
       narasiMotorik: auto.narasiMotorik,
       narasiSosialEmosional: auto.narasiSosialEmosional,
       narasiBahasa: auto.narasiBahasa,
+      proyekP5: generateProyekP5FromContext(
+        activeStudent,
+        selectedSemester,
+        assessments,
+        prev?.proyekP5?.judul
+      ),
       nilaiCapaian: auto.nilaiCapaian,
       asesmenSyncKey: auto.asesmenSyncKey,
       fotoCapaian: prev?.fotoCapaian,
@@ -357,6 +373,21 @@ export const RaportView: React.FC<RaportViewProps> = ({
     }));
     setIsEditing(true);
     fireJoyfulConfetti();
+  };
+
+  const handleAdjustP5Narrative = (customJudul?: string) => {
+    if (!activeStudent || !formData) return;
+    const judulToUse = customJudul !== undefined ? customJudul : formData.proyekP5.judul;
+    const updatedP5 = generateProyekP5FromContext(
+      activeStudent,
+      selectedSemester,
+      assessments,
+      judulToUse
+    );
+    setFormData({
+      ...formData,
+      proyekP5: updatedP5,
+    });
   };
 
   const persistPhotoMapUpdate = (nextFotoCapaian: RaportNarrative['fotoCapaian']) => {
@@ -1213,19 +1244,129 @@ export const RaportView: React.FC<RaportViewProps> = ({
           </div>
 
           {/* II. PROYEK PROFIL PELAJAR PANCASILA (P5) */}
-          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-2">
-            <span className="font-display font-bold text-xs uppercase text-amber-900 block">
-              II. Proyek Penguatan Profil Pelajar Pancasila (P5)
-            </span>
-            <div className="font-bold text-slate-800">
-              Tema Proyek: {formData.proyekP5.judul}
+          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-display font-bold text-xs uppercase text-amber-900 block">
+                II. Proyek Penguatan Profil Pelajar Pancasila (P5)
+              </span>
+              {!isEditing && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="no-print px-2.5 py-1 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[10px] flex items-center gap-1"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>Edit &amp; Sesuaikan</span>
+                </button>
+              )}
             </div>
-            <p className="text-slate-700 leading-relaxed text-justify text-[11px]">
-              {formData.proyekP5.deskripsi}
-            </p>
-            <div className="text-[11px] font-bold text-emerald-800 bg-emerald-100/70 px-2.5 py-1 rounded-lg inline-block">
-              Predikat Capaian: {formData.proyekP5.capaian}
-            </div>
+
+            {isEditing ? (
+              <div className="space-y-2.5">
+                {protaList.some(p => p.semester === selectedSemester && p.proyekP5) && (
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-amber-900 mb-1">
+                      Pilih Tema Proyek dari PROTA (Semester {selectedSemester})
+                    </label>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          handleAdjustP5Narrative(e.target.value);
+                        }
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-semibold text-slate-800"
+                    >
+                      <option value="">-- Pilih Tema Proyek P5 untuk menyesuaikan narasi --</option>
+                      {Array.from(
+                        new Set(
+                          protaList
+                            .filter(p => p.semester === selectedSemester && p.proyekP5?.trim())
+                            .map(p => p.proyekP5.trim())
+                        )
+                      ).map((temaP5) => (
+                        <option key={temaP5} value={temaP5}>
+                          {temaP5}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
+                    Tema Proyek
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={formData.proyekP5.judul}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          proyekP5: { ...formData.proyekP5, judul: e.target.value },
+                        })
+                      }
+                      className="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-800"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustP5Narrative()}
+                      className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-[11px] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                      <span>Sesuaikan Narasi</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
+                    Narasi Proyek P5 (Sesuai Tema &amp; Aktivitas)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={formData.proyekP5.deskripsi}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        proyekP5: { ...formData.proyekP5, deskripsi: e.target.value },
+                      })
+                    }
+                    className="w-full p-2.5 bg-white border border-amber-300 rounded-xl text-xs leading-relaxed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
+                    Predikat Capaian
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.proyekP5.capaian}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        proyekP5: { ...formData.proyekP5, capaian: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-semibold text-emerald-900"
+                  />
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="font-bold text-slate-800">
+                  Tema Proyek: {formData.proyekP5.judul}
+                </div>
+                <p className="text-slate-700 leading-relaxed text-justify text-[11px]">
+                  {formData.proyekP5.deskripsi}
+                </p>
+                <div className="text-[11px] font-bold text-emerald-800 bg-emerald-100/70 px-2.5 py-1 rounded-lg inline-block">
+                  Predikat Capaian: {formData.proyekP5.capaian}
+                </div>
+              </>
+            )}
           </div>
 
           {/* III. PERTUMBUHAN FISIK & REKAP KEHADIRAN */}

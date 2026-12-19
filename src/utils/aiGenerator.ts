@@ -438,6 +438,163 @@ const buildRatingClause = (
   return `${baseText} ${evidenceClause}`;
 };
 
+const P5_THEME_PROFILES: {
+  keywords: string[];
+  narasi: Record<AssessmentRating, (nama: string) => string>;
+}[] = [
+  {
+    keywords: ['hewan', 'binatang', 'satwa', 'kucing', 'kelinci', 'ikan', 'burung', 'kupu'],
+    narasi: {
+      BSB: (nama) => `${nama} menunjukkan kepedulian yang tinggi terhadap hewan sebagai makhluk hidup ciptaan Tuhan, aktif mengamati ciri fisik dan kebutuhan hewan, serta konsisten menunjukkan sikap menyayangi dan bertanggung jawab selama rangkaian proyek.`,
+      BSH: (nama) => `${nama} berpartisipasi aktif dalam kegiatan mengenal dan menyayangi hewan, mampu menyebutkan cara merawat makhluk hidup sederhana, serta menunjukkan empati bersama teman-teman sekelas.`,
+      MB: (nama) => `${nama} mulai tertarik mengenal aneka hewan dan belajar bersikap lembut terhadap makhluk hidup melalui bimbingan hangat guru selama rangkaian proyek.`,
+      BB: (nama) => `${nama} masih membutuhkan pendampingan bertahap dalam mengenal cara menyayangi hewan serta diajak berinteraksi dengan cerita dan permainan bertema satwa secara menyenangkan.`,
+    },
+  },
+  {
+    keywords: ['tanam', 'kebun', 'sayur', 'bunga', 'buah', 'bumi', 'sampah', 'daur ulang', 'lingkungan', 'alam', 'air', 'berkelanjutan', 'hijau'],
+    narasi: {
+      BSB: (nama) => `${nama} berpartisipasi aktif dalam rangkaian proyek, tekun merawat tanaman dan menjaga kebersihan lingkungan sekitar, serta konsisten menunjukkan kepedulian terhadap kelestarian alam bersama teman sekelas.`,
+      BSH: (nama) => `${nama} ikut serta dengan antusias dalam kegiatan menjaga lingkungan dan merawat tanaman sekolah, mampu membuang sampah pada tempatnya, serta senang bekerja sama dengan teman.`,
+      MB: (nama) => `${nama} mulai mau terlibat dalam kegiatan kebersihan kelas dan merawat tanaman dengan arahan ringan guru serta terus dibiasakan mencintai lingkungan.`,
+      BB: (nama) => `${nama} masih membutuhkan pendampingan dalam pembiasaan menjaga kebersihan dan merawat lingkungan sekitar melalui kegiatan bermain alam yang sederhana dan ceria.`,
+    },
+  },
+  {
+    keywords: ['kendaraan', 'transportasi', 'rambu', 'jalan', 'rekayasa', 'teknologi', 'balok', 'jembatan', 'kereta', 'pesawat', 'mobil'],
+    narasi: {
+      BSB: (nama) => `${nama} menunjukkan daya nalar kreatif dan kemampuan rekayasa yang sangat baik, aktif merancang serta membangun model karya, mematuhi aturan keselamatan sederhana, dan senang bekerja sama dalam tim proyek.`,
+      BSH: (nama) => `${nama} antusias bereksplorasi dalam kegiatan merancang dan mengenal aturan keselamatan di jalan, mampu mengikuti langkah permainan sederhana, serta berbagi alat main bersama teman.`,
+      MB: (nama) => `${nama} mulai tertarik menyusun konstruksi sederhana dan mengenal aturan keselamatan dengan contoh langsung serta bimbingan guru.`,
+      BB: (nama) => `${nama} masih memerlukan pendampingan bertahap untuk mencoba menyusun bangun sederhana dan memahami aturan keselamatan melalui bermain peran yang menyenangkan.`,
+    },
+  },
+  {
+    keywords: ['budaya', 'nusantara', 'bhinneka', 'bersaudara', 'tradisional', 'indonesia', 'adat', 'daerah', 'berbeda'],
+    narasi: {
+      BSB: (nama) => `${nama} menunjukkan sikap saling menghargai keberagaman dengan sangat baik, antusias mengikuti pengenalan budaya Nusantara dan permainan tradisional, serta senang bergotong royong bersama teman tanpa membeda-bedakan.`,
+      BSH: (nama) => `${nama} berpartisipasi ceria dalam rangkaian proyek keberagaman budaya, mau bermain permainan tradisional secara bergantian, dan menunjukkan sikap rukun bersama teman sekelas.`,
+      MB: (nama) => `${nama} mulai mengenal keragaman budaya dan belajar menghargai teman dalam permainan kelompok tradisional dengan pendampingan hangat guru.`,
+      BB: (nama) => `${nama} masih membutuhkan bimbingan perlahan untuk terlibat aktif dalam permainan kelompok dan mengenal kebiasaan baik saling menghargai sesama teman.`,
+    },
+  },
+  {
+    keywords: ['sehat', 'bersih', 'tubuh', 'jiwa', 'raga', 'gizi', 'makan', 'cuci tangan', 'keluarga', 'rumah', 'sayang'],
+    narasi: {
+      BSB: (nama) => `${nama} menunjukkan kemandirian dan kepedulian yang sangat baik terhadap kesehatan serta kebersihan diri, tertib menerapkan kebiasaan hidup sehat, dan penuh kasih sayang saat berinteraksi dengan teman maupun guru.`,
+      BSH: (nama) => `${nama} mampu mengikuti kebiasaan hidup bersih dan sehat selama kegiatan proyek, rajin mencuci tangan, serta menunjukkan sikap sopan dan peduli dalam kelompok.`,
+      MB: (nama) => `${nama} mulai terbiasa mengikuti rutinitas hidup bersih dan sehat dengan pengingat lembut dari guru serta semakin percaya diri merawat diri sendiri.`,
+      BB: (nama) => `${nama} masih memerlukan pendampingan rutin dalam membiasakan perilaku hidup bersih dan sehat secara bertahap dan penuh kehangatan.`,
+    },
+  },
+  {
+    keywords: ['profesi', 'wirausaha', 'kewirausahaan', 'pasar', 'jual', 'dokter', 'polisi', 'guru', 'cita', 'pekerjaan', 'jati diri'],
+    narasi: {
+      BSB: (nama) => `${nama} tampil percaya diri dan penuh inisiatif saat mengenal berbagai profesi serta bermain peran, mampu berkolaborasi dengan tanggung jawab, dan menghargai peran setiap orang di lingkungan sekitar.`,
+      BSH: (nama) => `${nama} aktif mengikuti simulasi kegiatan profesi dan berbagi peran bersama teman, mau menunggu giliran, serta menunjukkan rasa bangga terhadap tugas yang diselesaikan.`,
+      MB: (nama) => `${nama} mulai berani mencoba peran sederhana bersama teman dengan arahan guru serta belajar mengenal tugas berbagai profesi di sekitar.`,
+      BB: (nama) => `${nama} masih membutuhkan dorongan lembut dan pendampingan untuk berani tampil serta terlibat aktif dalam kegiatan bermain peran bersama teman.`,
+    },
+  },
+  {
+    keywords: ['angkasa', 'imajinasi', 'kreativitas', 'roket', 'bintang', 'planet', 'sains', 'steam', 'eksperimen', 'detektif', 'seni'],
+    narasi: {
+      BSB: (nama) => `${nama} menunjukkan rasa ingin tahu, imajinasi, dan kreativitas yang sangat tinggi selama proyek, berani bereksperimen mencoba ide baru, serta mampu menceritakan hasil karyanya dengan antusias.`,
+      BSH: (nama) => `${nama} senang bereksplorasi dalam kegiatan proyek kreatif dan percobaan sederhana, aktif mengamati perubahan yang terjadi, serta bekerja sama merapikan alat bersama teman.`,
+      MB: (nama) => `${nama} mulai tertarik mencoba eksperimen sederhana dan berkarya kreatif dengan contoh konkret serta pendampingan hangat dari guru.`,
+      BB: (nama) => `${nama} masih memerlukan stimulasi bertahap melalui eksplorasi benda konkret yang menarik untuk menumbuhkan rasa ingin tahu dan keberanian berkreasi.`,
+    },
+  },
+];
+
+const P5_CAPAIAN_LABELS: Record<AssessmentRating, string> = {
+  BSB: 'Berkembang Sangat Baik (Menunjukkan karakter Profil Pelajar Pancasila secara konsisten)',
+  BSH: 'Berkembang Sesuai Harapan (Menunjukkan karakter Profil Pelajar Pancasila dalam kegiatan sehari-hari)',
+  MB: 'Mulai Berkembang (Mulai membiasakan karakter Profil Pelajar Pancasila dengan bimbingan guru)',
+  BB: 'Perlu Pendampingan (Memerlukan stimulasi dan pendampingan berkelanjutan dalam proyek)',
+};
+
+export function generateProyekP5FromContext(
+  student: Student,
+  semester: SemesterType,
+  assessments: AssessmentRecord[],
+  customJudul?: string
+): RaportNarrative['proyekP5'] {
+  const studentRecords = getSortedStudentAssessments(student.id, assessments);
+  const elementSummaries = computeElementRatingsFromAssessments(student.id, assessments);
+  const nama = student.namaPanggilan || student.namaLengkap;
+
+  // Pick overall P5 rating from Pancasila-core elements (fallback to BSH when no records)
+  const coreKeys: AssessmentElementKey[] = [
+    'agamaBudiPekerti',
+    'jatiDiri',
+    'sosialEmosional',
+    'literasiSteam',
+  ];
+  const scoredCore = coreKeys
+    .map(k => elementSummaries[k])
+    .filter(s => s.hasData);
+
+  const p5Rating: AssessmentRating = scoredCore.length > 0
+    ? scoreToRating(scoredCore.reduce((sum, s) => sum + s.averageScore, 0) / scoredCore.length)
+    : 'BSH';
+
+  const uniqueActivities = Array.from(
+    new Set(studentRecords.map(r => cleanSentence(r.kegiatanNama)).filter(Boolean))
+  );
+  const latestKaryaRec = studentRecords.find(r => cleanSentence(r.hasilKarya?.namaKarya).length > 0);
+  const latestKaryaNama = latestKaryaRec ? cleanSentence(latestKaryaRec.hasilKarya?.namaKarya) : '';
+
+  const defaultJudul = semester === 'Ganjil'
+    ? 'Aku Sayang Bumi: Menjaga Kebersihan & Merawat Lingkungan Sekolah'
+    : 'Kita Semua Bersaudara: Mengenal Budaya Nusantara & Permainan Tradisional';
+
+  const judul = customJudul?.trim() || defaultJudul;
+  const searchPool = `${judul} ${uniqueActivities.join(' ')} ${latestKaryaNama}`.toLowerCase();
+
+  // Match strictly on judul first, then fall back to combined activity context
+  const judulLower = judul.toLowerCase();
+  const matchedProfile =
+    P5_THEME_PROFILES.find(p => p.keywords.some(kw => judulLower.includes(kw))) ||
+    P5_THEME_PROFILES.find(p => p.keywords.some(kw => searchPool.includes(kw)));
+
+  // Pick activities that relate to the chosen theme; fall back to up to 2 recent activities
+  const matchedKeywords = matchedProfile?.keywords || [];
+  const relatedActivities = matchedKeywords.length > 0
+    ? uniqueActivities.filter(act => {
+        const lower = act.toLowerCase();
+        return matchedKeywords.some(kw => lower.includes(kw));
+      })
+    : [];
+  const chosenActivities = (relatedActivities.length > 0 ? relatedActivities : uniqueActivities).slice(0, 2);
+  const activityText = chosenActivities.join(' dan ');
+
+  const baseNarasi = matchedProfile
+    ? matchedProfile.narasi[p5Rating](nama)
+    : p5Rating === 'BSB'
+      ? `${nama} berpartisipasi sangat aktif dan antusias dalam rangkaian proyek "${judul}", konsisten menunjukkan sikap gotong royong, kemandirian, serta kreativitas bersama teman sekelas.`
+      : p5Rating === 'BSH'
+        ? `${nama} berpartisipasi aktif dalam rangkaian proyek "${judul}", mampu bekerja sama dengan teman sebaya, dan menunjukkan sikap positif selama kegiatan berlangsung.`
+        : p5Rating === 'MB'
+          ? `${nama} mulai terlibat dalam rangkaian proyek "${judul}" dengan bimbingan guru serta terus distimulasi untuk menumbuhkan kemandirian dan kerja sama.`
+          : `${nama} masih membutuhkan pendampingan bertahap selama mengikuti rangkaian proyek "${judul}" agar lebih nyaman berinteraksi dan menyelesaikan kegiatan sederhana.`;
+
+  let evidence = '';
+  if (activityText && latestKaryaNama) {
+    evidence = `Keterlibatan tersebut tampak saat Ananda mengikuti kegiatan ${activityText} serta menyelesaikan karya "${latestKaryaNama}".`;
+  } else if (activityText) {
+    evidence = `Keterlibatan tersebut tampak saat Ananda mengikuti kegiatan ${activityText}.`;
+  } else if (latestKaryaNama) {
+    evidence = `Hal ini juga tercermin melalui hasil karya "${latestKaryaNama}".`;
+  }
+
+  return {
+    judul,
+    deskripsi: buildRatingClause(baseNarasi, evidence),
+    capaian: P5_CAPAIAN_LABELS[p5Rating],
+  };
+}
+
 export function generateRaportNarrativeFromAssessments(
   student: Student,
   semester: SemesterType,
@@ -572,13 +729,7 @@ export function generateRaportNarrativeFromAssessments(
     narasiBahasa,
     nilaiCapaian,
     asesmenSyncKey: syncKey,
-    proyekP5: {
-      judul: semester === 'Ganjil' 
-        ? 'Aku Sayang Bumi: Mengolah Sampah Organik & Menanam Sayuran'
-        : 'Kita Semua Bersaudara: Mengenal Budaya Nusantara & Permainan Tradisional',
-      deskripsi: `${nama} berpartisipasi aktif dalam rangkaian proyek, tekun merawat tanaman bayam di pot daur ulang, serta senang bergotong royong membersihkan area taman bersama teman sekelas.`,
-      capaian: 'Sangat Baik (Menunjukkan karakter Profil Pelajar Pancasila secara konsisten)'
-    },
+    proyekP5: generateProyekP5FromContext(student, semester, assessments),
     pertumbuhanFisik: {
       tinggiBadan: student.kelompok === 'A' ? 105.5 : 112.0,
       beratBadan: student.kelompok === 'A' ? 17.2 : 20.4,

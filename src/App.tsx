@@ -495,6 +495,7 @@ export default function App() {
                 schoolProfile={schoolProfile}
                 teachers={teachers}
                 activeClass={activeClass}
+                protaList={protaList}
                 onSaveRaportList={handleSaveRaportList}
               />
             )}
